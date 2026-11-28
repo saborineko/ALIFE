@@ -822,7 +822,7 @@
       if (this.solid) for (let i = 1; i < segs.length; i++) if (hp[i] <= 0 && !segs[i].gone) this.sever(o, i);
       for (let i = 0; i < segs.length; i++) { const h = hp[i], s = segs[i]; o.plan.segs[i].hp = h; if (s.base == null) s.base = [s.tauMax, s.cil, s.padCap || 0]; s.tauMax = s.base[0] * h; s.cil = s.base[1] * h; s.padCap = s.base[2] * h; s.hp = h; }
       o.prof = A.organs.profile(o.plan); if (this.sound) this.soundBody(o);
-      if (this.solid) { A.physics.remass(o.b, hp); for (let i = 1; i < segs.length; i++) { const s = segs[i]; if (s.gone) { s.circ = false; s.a = 0; if (s.na) s.na.fill(0); s.vk = 0; } } } // (what is gone weighs nothing, catches no water and carries no signal)
+      if (this.solid) { A.physics.remass(o.b, hp); for (let i = 1; i < segs.length; i++) { const s = segs[i]; if (s.gone) { s.circ = false; s.a = 0; if (s.na) s.na.fill(0); if (s.nb) s.nb.fill(0); s.vk = 0; } } } // (what is gone weighs nothing, catches no water and carries no signal)
       if (hp[0] < 0.05 || o.prof.V < 0.3 * o.cleanV) o.dead = 'killed';
     }
     // Sight. Each segment with eye tissue and a wire from it looks along its own direction (turned by `gaze`), over a cone

@@ -115,7 +115,10 @@
         if (any) { const c3 = s.cd + eC; s.cd = c3 < 0 ? 0 : c3 > 2 ? 2 : c3; s.ct += eT; s.nj = eJ; s.np = eP; if (eM !== 0) { const mo = (s.mo == null ? 1 : s.mo) + eM; s.mo = mo < 0 ? 0 : mo > 1 ? 1 : mo; } if (snd) { const vo = s.vo + eV; s.vo = vo < 0 ? 0 : vo > 1 ? 1 : vo; s.vq = eQ < -1 ? -1 : eQ > 1 ? 1 : eQ; } if (sec && eS !== 0) { const se = s.se + eS; s.se = se < 0 ? 0 : se > 1 ? 1 : se; } }
       }
     }
-    for (let i = 0; i < segs.length; i++) { const s = segs[i]; if (s.na && s.nb) { const t = s.na; s.na = s.nb; s.nb = t; } } // all neurons step together
+    for (let i = 0; i < segs.length; i++) { const s = segs[i]; if (s.circ && s.na && s.nb) { const t = s.na; s.na = s.nb; s.nb = t; } } // all neurons step together
+    // (only where the segment was worked on above. A segment without a circuit - a limb that was cut off, say - computed nothing, and its two sets of values were
+    // exchanged all the same: what its neurons had held before the cut came back every other step, could be read by the neurons of the part it hangs on, and was
+    // in the save only on every other step, so a reloaded world could go another way)
     if (snd) body.hd = hd;
     if (rew) body.wd = wd;
     return use;

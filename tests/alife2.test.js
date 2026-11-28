@@ -1089,13 +1089,16 @@ test('every rule of the catalog at once: a world reloaded at any moment is the s
   for (const r of A.rules.catalog) assert.ok(w[r.key], 'the rule ' + r.key + ' is on');
   for (let i = 0; i < 240; i++) w.step();
   { const o = w.bodies.find(q => !q.b.rigid && q.b.segs.length >= 4); assert.ok(o, 'a jointed chain is alive'); if (!o.hp) o.hp = new Array(o.b.segs.length).fill(1); o.hp[o.b.segs.length - 1] = 0.3; w.wound(o); }
+  // a limb whose neurons are active is cut off (a limb that is gone computes nothing more; what its neurons held must not come back)
+  { const o = w.bodies.find(q => !q.b.rigid && q.b.segs.some((sg, i) => i > 0 && sg.na && sg.kids.length === 0 && Math.abs(sg.na[0]) > 0.01)); assert.ok(o, 'a body with an active neuron in a limb'); const i = o.b.segs.findIndex((sg, k) => k > 0 && sg.na && sg.kids.length === 0 && Math.abs(sg.na[0]) > 0.01);
+    if (!o.hp) o.hp = new Array(o.b.segs.length).fill(1); o.hp[i] = 0; w.wound(o); assert.ok(o.b.segs[i].gone, 'the limb is gone'); }
   const has = (name, n) => assert.ok(n > 0, 'the zoo makes ' + name);
   has('jointed bodies', w.bodies.filter(o => !o.b.rigid).length); has('wounded bodies', w.bodies.filter(o => o.hp && o.hp.some(h => h < 1)).length); has('neurons', w.bodies.filter(o => o.b.segs.some(q => q.na)).length);
   has('learnt connections', w.bodies.filter(o => o.b.segs.some(q => q.nw && q.nw.some(x => x !== 0))).length); has('connections that come and go', w.bodies.filter(o => o.b.segs.some(q => q.nz || q.sz)).length);
   has('matter in the water', Array.from(w.mat).filter(x => x > 0).length); has('vents', w.ventList.length); has('bodies that have sounded', w.bodies.filter(o => o.voN > 0).length); has('bodies that can touch themselves', w.bodies.filter(o => o.self).length); has('bodies that were held', w.bodies.filter(o => o.held != null).length); has('torn tissue', w.counts.torn);
   for (const more of [0, 150, 300]) { for (let i = 0; i < (more ? 150 : 0); i++) w.step(); const at = w.tick, c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save())));
-    for (let i = 0; i < 150; i++) { w.step(); c.step(); } const a = JSON.parse(JSON.stringify(w.save())), b = JSON.parse(JSON.stringify(c.save()));
-    for (const k of Object.keys(a)) assert.strictEqual(JSON.stringify(b[k]), JSON.stringify(a[k]), 'reloaded at step ' + at + ': "' + k + '" of the save is the same 150 steps later'); assert.deepStrictEqual(Object.keys(b), Object.keys(a)); }
+    for (const n of [1, 150]) { while (w.tick < at + n) { w.step(); c.step(); } const a = JSON.parse(JSON.stringify(w.save())), b = JSON.parse(JSON.stringify(c.save())); // (after one step too: something that comes and goes every other step would be missed after an even number)
+      for (const k of Object.keys(a)) assert.strictEqual(JSON.stringify(b[k]), JSON.stringify(a[k]), 'reloaded at step ' + at + ': "' + k + '" of the save is the same ' + n + ' steps later'); assert.deepStrictEqual(Object.keys(b), Object.keys(a)); } }
 });
 
 test('the written past stays within limits: old extinct plans and old ancestors keep their numbers but not their genomes; nothing in the world itself changes', () => {
