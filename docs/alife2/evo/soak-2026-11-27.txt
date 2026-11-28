@@ -1051,3 +1051,49 @@ still-evolved.json.gz t 3200 bodies 319
   回路は最初に入れるだけ（遺伝子として受け継がれ、変異と交配で変わる）。回路が半分以上残っている個体の割合（100 秒ごと）：始めに動かす回路をもらった系統 1.00 0.90 0.81 0.72 0.65 0.58 0.47 ｜ もらわなかった系統（交配で入ってくる分）0.00 0.08 0.13 0.16 0.17 0.16 0.16
     回路の強さの平均（設計どおり = 1）：もらった系統 1.00 0.89 0.81 0.72 0.65 0.58 0.48 ｜ もらわなかった系統 0.00 0.09 0.13 0.16 0.17 0.16 0.17
   増える速さの差（出生 − 死、個体・1000 秒あたり。動かす側 − 動かさない側）：+0.00 ± 0.31（-0.78、+0.45、+0.54、-0.20） ｜ 終わりの割合の差（動かす側が半分 2 のとき − 半分 1 のとき、を半分にして符号をそろえたもの＝動かす側の得）：+0.007 ± 0.062（-0.145、+0.064、+0.144、-0.034）
+
+=== 2026-11-28: heredity, the clean form: the driven dwell circuit to every body once (inherit=1,all=1), 900 s, 4 runs a world, code of v2.0.73. Predictions N1-N3 fixed before the runs. (kept series only; the rest of each line is not meaningful with one side)
+{"design":"dwell","world":"plain-evolved","set":"inherit=1,all=1","T":900,"k":1,"bodies0":585,"given":491,"bodies":588,"kept":[[1,1],[0.964,0.97],[0.955,0.959],[0.954,0.954],[0.953,0.946],[0.932,0.926],[0.94,0.934],[0.947,0.944],[0.938,0.938],[0.924,0.922],[0.919,0.924],[0.914,0.91],[0.907,0.898],[0.893,0.875],[0.874,0.856],[0.895,0.88],[0.865,0.839],[0.866,0.843],[0.821,0.794]]}
+{"design":"dwell","world":"plain-evolved","set":"inherit=1,all=1","T":900,"k":2,"bodies0":585,"given":491,"bodies":515,"kept":[[1,1],[0.959,0.961],[0.952,0.949],[0.935,0.934],[0.913,0.909],[0.894,0.891],[0.867,0.875],[0.836,0.841],[0.841,0.838],[0.86,0.859],[0.869,0.867],[0.845,0.837],[0.826,0.823],[0.84,0.838],[0.794,0.794],[0.808,0.811],[0.792,0.798],[0.753,0.762],[0.752,0.764]]}
+{"design":"dwell","world":"plain-evolved","set":"inherit=1,all=1","T":900,"k":3,"bodies0":585,"given":491,"bodies":444,"kept":[[1,1],[0.954,0.954],[0.947,0.945],[0.95,0.948],[0.932,0.93],[0.924,0.919],[0.908,0.899],[0.888,0.878],[0.867,0.859],[0.84,0.828],[0.86,0.855],[0.837,0.827],[0.815,0.806],[0.77,0.76],[0.747,0.728],[0.733,0.704],[0.67,0.64],[0.63,0.595],[0.634,0.598]]}
+{"design":"dwell","world":"plain-evolved","set":"inherit=1,all=1","T":900,"k":4,"bodies0":585,"given":491,"bodies":497,"kept":[[1,1],[0.957,0.955],[0.949,0.947],[0.932,0.925],[0.899,0.887],[0.87,0.856],[0.872,0.855],[0.871,0.858],[0.832,0.823],[0.809,0.8],[0.792,0.781],[0.782,0.789],[0.8,0.809],[0.75,0.756],[0.726,0.734],[0.722,0.726],[0.726,0.727],[0.705,0.706],[0.683,0.678]]}
+{"design":"dwell","world":"still-evolved","set":"vents=1,inherit=1,all=1","T":900,"k":1,"bodies0":319,"given":309,"bodies":51,"kept":[[1,1],[0.971,0.964],[0.968,0.96],[0.963,0.953],[0.951,0.943],[0.906,0.907],[0.877,0.875],[0.87,0.871],[0.842,0.846],[0.845,0.845],[0.833,0.833],[0.879,0.865],[0.893,0.887],[0.841,0.828],[0.863,0.843],[0.866,0.8],[0.96,0.832],[0.956,0.862],[0.961,0.904]]}
+{"design":"dwell","world":"still-evolved","set":"vents=1,inherit=1,all=1","T":900,"k":2,"bodies0":319,"given":309,"bodies":283,"kept":[[1,1],[0.968,0.967],[0.964,0.956],[0.961,0.948],[0.955,0.945],[0.944,0.932],[0.915,0.907],[0.899,0.895],[0.901,0.889],[0.885,0.856],[0.84,0.808],[0.827,0.786],[0.797,0.764],[0.762,0.721],[0.722,0.692],[0.73,0.687],[0.756,0.704],[0.727,0.671],[0.698,0.648]]}
+{"design":"dwell","world":"still-evolved","set":"vents=1,inherit=1,all=1","T":900,"k":3,"bodies0":319,"given":309,"bodies":111,"kept":[[1,1],[0.971,0.97],[0.958,0.949],[0.958,0.946],[0.919,0.91],[0.93,0.911],[0.914,0.897],[0.931,0.91],[0.908,0.888],[0.883,0.858],[0.842,0.817],[0.813,0.796],[0.755,0.749],[0.683,0.683],[0.653,0.64],[0.703,0.694],[0.617,0.619],[0.544,0.534],[0.477,0.475]]}
+{"design":"dwell","world":"still-evolved","set":"vents=1,inherit=1,all=1","T":900,"k":4,"bodies0":319,"given":309,"bodies":188,"kept":[[1,1],[0.97,0.971],[0.966,0.962],[0.938,0.929],[0.928,0.914],[0.923,0.908],[0.916,0.906],[0.92,0.902],[0.913,0.895],[0.905,0.882],[0.882,0.859],[0.858,0.827],[0.833,0.811],[0.75,0.715],[0.732,0.692],[0.752,0.713],[0.692,0.69],[0.748,0.762],[0.856,0.829]]}
+設計「dwell」：濃い水で緩め、薄い水で強く泳ぐ（味覚） ｜ 世界 plain-evolved（inherit=1,all=1）、900 秒、4 本
+  回路の様子（動かす側）：繊毛の強さ 平均 0.960、その個体内の時間変動 0.097、舵 平均 0.009 ｜ 動かさない側：繊毛 0.000、舵 0.000 ｜ 回路を入れた個体 491 匹（全 585 匹）、終わりの個体数 511
+  動かす回路を全員に 1 回だけ入れた（動かさない側は無い。遺伝子として受け継がれ、変異と交配で変わる）。回路が半分以上残っている個体の割合（100 秒ごと。平均［本ごと］）：
+       0 秒：1.00［1.00、1.00、1.00、1.00］ 強さの平均 1.00
+     100 秒：0.95［0.95、0.95、0.95、0.95］ 強さの平均 0.95
+     200 秒：0.92［0.95、0.91、0.93、0.90］ 強さの平均 0.92
+     300 秒：0.90［0.94、0.87、0.91、0.87］ 強さの平均 0.89
+     400 秒：0.87［0.94、0.84、0.87、0.83］ 強さの平均 0.86
+     500 秒：0.86［0.92、0.87、0.86、0.79］ 強さの平均 0.86
+     600 秒：0.84［0.91、0.83、0.81、0.80］ 強さの平均 0.83
+     700 秒：0.79［0.87、0.79、0.75、0.73］ 強さの平均 0.78
+     800 秒：0.76［0.86、0.79、0.67、0.73］ 強さの平均 0.75
+     900 秒：0.72［0.82、0.75、0.63、0.68］ 強さの平均 0.71
+設計「dwell」：濃い水で緩め、薄い水で強く泳ぐ（味覚） ｜ 世界 still-evolved（vents=1,inherit=1,all=1）、900 秒、4 本
+  回路の様子（動かす側）：繊毛の強さ 平均 0.971、その個体内の時間変動 0.160、舵 平均 0.015 ｜ 動かさない側：繊毛 0.000、舵 0.000 ｜ 回路を入れた個体 309 匹（全 319 匹）、終わりの個体数 158
+  動かす回路を全員に 1 回だけ入れた（動かさない側は無い。遺伝子として受け継がれ、変異と交配で変わる）。回路が半分以上残っている個体の割合（100 秒ごと。平均［本ごと］）：
+       0 秒：1.00［1.00、1.00、1.00、1.00］ 強さの平均 1.00
+     100 秒：0.96［0.97、0.96、0.96、0.97］ 強さの平均 0.96
+     200 秒：0.94［0.95、0.95、0.92、0.93］ 強さの平均 0.93
+     300 秒：0.91［0.88、0.92、0.91、0.92］ 強さの平均 0.90
+     400 秒：0.89［0.84、0.90、0.91、0.91］ 強さの平均 0.88
+     500 秒：0.85［0.83、0.84、0.84、0.88］ 強さの平均 0.83
+     600 秒：0.82［0.89、0.80、0.76、0.83］ 強さの平均 0.80
+     700 秒：0.74［0.86、0.72、0.65、0.73］ 強さの平均 0.72
+     800 秒：0.76［0.96、0.76、0.62、0.69］ 強さの平均 0.71
+     900 秒：0.75［0.96、0.70、0.48、0.86］ 強さの平均 0.71
+
+=== 2026-11-28: long runs under watch in restartable chains (tools/alife2-soak.js, segments of 500 s; reload check every 50 s). One line a chain; the per-segment logs are not kept here.
+A: segments 12/12 | world seconds 6000 | births 21210 | end bodies 515, generation 25.4 | broken 0 | fast ends 0 | not numbers 0 | blocked births 0 | reload checks 108, differing 0 | largest ledger gap 6.2e-4 of inflow 79608+ | worst step 898 ms | wall minutes a segment 8.9 5.8 7.4 9.2 10.9 12.9 11.3 10.7 8.7 13.9 15.1 17.1 | trouble: []
+B: segments 8/8 | world seconds 4000 | births 21637 | end bodies 696, generation 45.2 | broken 4 | fast ends 1 | not numbers 0 | blocked births 0 | reload checks 72, differing 0 | largest ledger gap 2.7e-4 of inflow 90048+ | worst step 947 ms | wall minutes a segment 22.7 19.7 18.1 14.9 12.5 23.6 26.9 29.2 | trouble: ["4 bodies died of a physics failure: [{\"t\":5175,\"id\":15855,\"how\":\"far outside the world\",\"segs\":4,\"stage\":1},{\"t\":8878,\"id\":35136,\"how\":\"far outside the world\",\"segs\":18,\"stage\":0.45096412514116074},{\"t\":8989,\"id\":35652,\"how\":\"far outside the world\",\"segs\":20,\"sta
+C: segments 8/8 | world seconds 4000 | births 6013 | end bodies 219, generation 20.5 | broken 0 | fast ends 0 | not numbers 0 | blocked births 0 | reload checks 72, differing 0 | largest ledger gap 6.8e-4 of inflow 73322+ | worst step 477 ms | wall minutes a segment 4.9 5.7 4.5 4.5 4.1 4.8 4.8 5.4 | trouble: []
+D: segments 8/8 | world seconds 4000 | births 2958 | end bodies 239, generation 24.8 | broken 0 | fast ends 0 | not numbers 0 | blocked births 0 | reload checks 72, differing 0 | largest ledger gap 5.2e-4 of inflow 72557+ | worst step 356 ms | wall minutes a segment 4.9 5 3.3 3.3 2.6 2.9 3.1 6.4 | trouble: []
+A2: segments 5/8 | 6000 -> 8500 s | births 10489 | end bodies 626, generation 37.8 | broken 0 | unexplained fast ends 0 | known tremors 0 | not numbers 0 | blocked 0 | reload checks 45, differing 0 | largest ledger gap 3.1e-4 | worst step 369 ms | wall min 16 20.5 21.3 23.4 30.1 | trouble: []
+B3: segments 4/6 | 9541 -> 11541 s | births 11077 | end bodies 575, generation 55 | broken 0 | unexplained fast ends 0 | known tremors 1 | not numbers 0 | blocked 0 | reload checks 36, differing 1 | largest ledger gap 2.0e-4 | worst step 640 ms | wall min 25.4 25.5 22.2 25.2 | trouble: ["at 9794 s the reloaded world went a different way"]
+C2: segments 8/8 | 4000 -> 8000 s | births 15050 | end bodies 480, generation 48.7 | broken 0 | unexplained fast ends 0 | known tremors 0 | not numbers 0 | blocked 0 | reload checks 72, differing 0 | largest ledger gap 1.2e-3 | worst step 159 ms | wall min 6.5 7 8.1 8.2 8.4 8.4 8.9 9.4 | trouble: []
+D2: segments 8/8 | 4000 -> 8000 s | births 7852 | end bodies 274, generation 48.3 | broken 0 | unexplained fast ends 0 | known tremors 0 | not numbers 0 | blocked 0 | reload checks 72, differing 0 | largest ledger gap 1.8e-4 | worst step 215 ms | wall min 5.2 3.5 8 8 7.7 5 5.1 6.1 | trouble: []
