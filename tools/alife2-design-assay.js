@@ -18,7 +18,9 @@
 //         inherit=1: the circuit is given once, at the start, and from then on it is an ordinary part of the genome: mutation and mixing change it, a child
 //         has whatever its parents' genes give it. The side still follows the mother. The run then also tells how much of the circuit is left, and where.)
 //         CAUTION: with inherit=1 the two sides are no longer equal. The idle side's connection to the gland (mSec) neither mutates nor mixes in a world without the
-//         nest rule, so the idle lineage can never shed that cost and the driven one can. Read only how much of the circuit is left, not which side grows.)
+//         nest rule, so the idle lineage can never shed that cost and the driven one can. Read only how much of the circuit is left, not which side grows.
+//         all=1 (with inherit=1): every body gets the driven circuit and there is no idle side: what is lost is then lost to mutation and selection alone,
+//         not to mixing with bodies that never had it.)
 //        node tools/alife2-design-assay.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
 for (const f of ['development', 'neural', 'physics', 'organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
@@ -31,6 +33,8 @@ if (process.argv[2] === 'report') {
     console.log('設計「' + design + '」：' + (NAMES[design] || '') + ' ｜ 世界 ' + world + (set ? '（' + set + '）' : '') + '、' + T + ' 秒、' + R.length + ' 本');
     console.log('  回路の様子（動かす側）：繊毛の強さ 平均 ' + mean(R.map(r => r.cd[r.side])).toFixed(3) + '、その個体内の時間変動 ' + mean(R.map(r => r.cdSd[r.side])).toFixed(3) + '、舵 平均 ' + mean(R.map(r => r.ct[r.side])).toFixed(3) + ' ｜ 動かさない側：繊毛 ' + mean(R.map(r => r.cd[3 - r.side])).toFixed(3) + '、舵 ' + mean(R.map(r => r.ct[3 - r.side])).toFixed(3) + ' ｜ 回路を入れた個体 ' + mean(R.map(r => r.given)).toFixed(0) + ' 匹（全 ' + mean(R.map(r => r.bodies0)).toFixed(0) + ' 匹）、終わりの個体数 ' + mean(R.map(r => r.bodies)).toFixed(0));
     // each split read twice: the design on half 1, and on half 2. For any measure m: log(m1/m2) with the design on half 1, minus the same with it on half 2, halved = log(driven / idle), the split cancelled
+    if (R[0].everyone) { const n = R[0].kept.length, at = i => R.map(r => r.kept[Math.min(i, r.kept.length - 1)][r.side - 1]); console.log('  動かす回路を全員に 1 回だけ入れた（動かさない側は無い。遺伝子として受け継がれ、変異と交配で変わる）。回路が半分以上残っている個体の割合（100 秒ごと。平均［本ごと］）：');
+      for (let i = 0; i < n; i += 2) console.log('    ' + String(i * 50).padStart(4) + ' 秒：' + mean(at(i).map(x => x[0])).toFixed(2) + '［' + at(i).map(x => x[0].toFixed(2)).join('、') + '］ 強さの平均 ' + mean(at(i).map(x => x[1])).toFixed(2)); continue; }
     const pairs = ks.map(k => [R.find(r => r.k === k && r.side === 1), R.find(r => r.k === k && r.side === 2)]).filter(p => p[0] && p[1]);
     if (!pairs.length) { console.log('  同じ分け方の組がまだ無い'); continue; }
     const ratio = f => pairs.map(([a, b]) => (Math.exp((Math.log(f(a, 1) / f(a, 2)) - Math.log(f(b, 1) / f(b, 2))) / 2) - 1) * 100), diff = f => pairs.map(([a, b]) => ((f(a, 1) - f(a, 2)) - (f(b, 1) - f(b, 2))) / 2);
@@ -47,8 +51,8 @@ if (process.argv[2] === 'report') {
 const [secs, file, design, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), k = Number(kArg), G = A.genome, side = sideArg === 'other' ? 2 : 1;
 if (!(design in NAMES)) { console.error('unknown design: ' + design); process.exit(1); }
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
-let inherit = 0;
-if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
+let inherit = 0, everyone = 0;
+if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
 if (w.nest) { console.error('the idle side needs a world without the nest rule'); process.exit(1); }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);
 // what is usual in this world, so that the signal of the level designs swings about zero: the median over the bodies, now
@@ -77,7 +81,7 @@ const IN = { dwell: ['nC', -1, 3], chase: ['nC', 1, 3], flee: ['sT', 1, 4], hurt
 const kept = g => { if (!IN) return null; let best = null; for (const p of g.parts) { if (!ciliated(p)) continue; const v = (p[IN[0]] || 0) * (p.mCil || 0) * IN[1] / IN[2] * Math.min(1, 2 * (p.nerve || 0)) * (design === 'dwell' || design === 'chase' || design === 'crowd' ? 1 - (p.adapt || 0) : 1); if (best == null || v > best) best = v; } return best == null ? 0 : best; };
 const keptNow = () => { const o = [0, [0, 0, 0], [0, 0, 0]]; for (const b of w.bodies) { if (!b.tag) continue; const v = kept(b.g); o[b.tag][0]++; o[b.tag][1] += v; if (v >= 0.5) o[b.tag][2]++; } return [1, 2].map(j => (o[j][0] ? [+(o[j][2] / o[j][0]).toFixed(3), +(o[j][1] / o[j][0]).toFixed(3)] : [0, 0])); };
 let given = 0; const bodies0 = w.bodies.length;
-for (const o of w.bodies) { const tag = mr() < 0.5 ? 1 : 2; if (!give(o.g, tag === side)) continue; o.tag = tag; given++; o.nextCost = null; const root = o.b.segs[0]; w.form(o, o.cx, o.cy, Math.atan2(root.dy, root.dx)); }
+for (const o of w.bodies) { const tag = everyone ? (mr(), side) : mr() < 0.5 ? 1 : 2; if (!give(o.g, tag === side)) continue; o.tag = tag; given++; o.nextCost = null; const root = o.b.segs[0]; w.form(o, o.cx, o.cy, Math.atan2(root.dy, root.dx)); }
 const births = [0, 0, 0]; { const spawn0 = w.spawn.bind(w); w.spawn = function (g, x, y, stage, parent) { const tag = parent && parent.tag; if (tag && !inherit) give(g, tag === side); const o = spawn0(g, x, y, stage, parent); if (tag) { o.tag = tag; births[tag]++; } return o; }; }
 const count = tag => { let n = 0; for (const o of w.bodies) if (o.tag === tag) n++; return n; }, share = () => { const a = count(1), b = count(2); return a + b ? a / (a + b) : 0; };
 const was = [0, count(1), count(2)], share0 = share(), series = [], Z = () => [0, 0, 0], water = Z(), life = Z(), inc = Z(), dist = Z(), cdS = Z(), cdQ = Z(), cdN = Z(), ctS = Z(), sdS = Z(), sdN = Z();
@@ -92,6 +96,6 @@ for (let i = 0; i < 30 * T && w.bodies.length; i++) {
 }
 for (const o of w.bodies) if (o.tag && o._cn > 5) { const m = o._c1 / o._cn; sdS[o.tag] += Math.sqrt(Math.max(0, o._c2 / o._cn - m * m)); sdN[o.tag]++; } // how much one body's cilia drive varied over its own time
 const now = [0, count(1), count(2)], per = (a, j) => a[j] / Math.max(1, life[j]), rate = (n, j) => n / Math.max(1, life[j]) * 1000, two = f => [0, f(1), f(2)];
-console.log(JSON.stringify({ design, world: file.split('/').pop().replace(/\.json(\.gz)?$/, ''), set: setArg || '', T, k, side, inherit, kept: keptSeries, t: Math.round(w.t), bodies0, given, bodies: w.bodies.length, taste0: +taste0.toFixed(3), smell0: +smell0.toFixed(3), wiringPart, wiring0, share0, shareEnd: share(), series,
+console.log(JSON.stringify({ design, world: file.split('/').pop().replace(/\.json(\.gz)?$/, ''), set: setArg || '', T, k, side, inherit, everyone, kept: keptSeries, t: Math.round(w.t), bodies0, given, bodies: w.bodies.length, taste0: +taste0.toFixed(3), smell0: +smell0.toFixed(3), wiringPart, wiring0, share0, shareEnd: share(), series,
   water: two(j => per(water, j)), income: two(j => per(inc, j)), speed: two(j => per(dist, j)), cd: two(j => cdS[j] / Math.max(1, cdN[j])), ct: two(j => ctS[j] / Math.max(1, cdN[j])), cdSd: two(j => sdS[j] / Math.max(1, sdN[j])),
   birth: two(j => rate(births[j], j)), death: two(j => rate(was[j] + births[j] - now[j], j)), bodySeconds: life.slice() }));
