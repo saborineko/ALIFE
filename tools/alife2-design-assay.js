@@ -20,7 +20,9 @@
 //         CAUTION: with inherit=1 the two sides are no longer equal. The idle side's connection to the gland (mSec) neither mutates nor mixes in a world without the
 //         nest rule, so the idle lineage can never shed that cost and the driven one can. Read only how much of the circuit is left, not which side grows.
 //         all=1 (with inherit=1): every body gets the driven circuit and there is no idle side: what is lost is then lost to mutation and selection alone,
-//         not to mixing with bodies that never had it.)
+//         not to mixing with bodies that never had it.
+//         bare=1: the other side gets NO circuit at all on those parts (its own wiring taken out, its nerve tissue left as it is) and so pays nothing for one.
+//         The comparison is then "the circuit, with what it costs, against no circuit": the net worth of having it, not only of using it.)
 //        node tools/alife2-design-assay.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
 for (const f of ['development', 'neural', 'physics', 'organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
@@ -32,6 +34,7 @@ if (process.argv[2] === 'report') {
     const [design, world, set, T] = key.split('|'), R = rows.filter(r => r.design === design && r.world === world && (r.set || '') === set && String(r.T) === T), ks = [...new Set(R.map(r => r.k))].sort((a, b) => a - b);
     console.log('設計「' + design + '」：' + (NAMES[design] || '') + ' ｜ 世界 ' + world + (set ? '（' + set + '）' : '') + '、' + T + ' 秒、' + R.length + ' 本');
     console.log('  回路の様子（動かす側）：繊毛の強さ 平均 ' + mean(R.map(r => r.cd[r.side])).toFixed(3) + '、その個体内の時間変動 ' + mean(R.map(r => r.cdSd[r.side])).toFixed(3) + '、舵 平均 ' + mean(R.map(r => r.ct[r.side])).toFixed(3) + ' ｜ 動かさない側：繊毛 ' + mean(R.map(r => r.cd[3 - r.side])).toFixed(3) + '、舵 ' + mean(R.map(r => r.ct[3 - r.side])).toFixed(3) + ' ｜ 回路を入れた個体 ' + mean(R.map(r => r.given)).toFixed(0) + ' 匹（全 ' + mean(R.map(r => r.bodies0)).toFixed(0) + ' 匹）、終わりの個体数 ' + mean(R.map(r => r.bodies)).toFixed(0));
+    if (R[0].bare) console.log('  相手の側は、回路を何も持たない（その部品の配線を外し、神経組織は住民のまま。配線の費用：動かす側 ' + R[0].wiringPart[0].toFixed(2) + '、相手 ' + R[0].wiringPart[1].toFixed(2) + '）。下の「動かさない側」は、この「回路なし」の側のこと。差は「回路を持つこと全体（費用こみ）の得失」。');
     // each split read twice: the design on half 1, and on half 2. For any measure m: log(m1/m2) with the design on half 1, minus the same with it on half 2, halved = log(driven / idle), the split cancelled
     if (R[0].everyone) { const n = R[0].kept.length, at = i => R.map(r => r.kept[Math.min(i, r.kept.length - 1)][r.side - 1]); console.log('  動かす回路を全員に 1 回だけ入れた（動かさない側は無い。遺伝子として受け継がれ、変異と交配で変わる）。回路が半分以上残っている個体の割合（100 秒ごと。平均［本ごと］）：');
       for (let i = 0; i < n; i += 2) console.log('    ' + String(i * 50).padStart(4) + ' 秒：' + mean(at(i).map(x => x[0])).toFixed(2) + '［' + at(i).map(x => x[0].toFixed(2)).join('、') + '］ 強さの平均 ' + mean(at(i).map(x => x[1])).toFixed(2)); continue; }
@@ -51,8 +54,8 @@ if (process.argv[2] === 'report') {
 const [secs, file, design, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), k = Number(kArg), G = A.genome, side = sideArg === 'other' ? 2 : 1;
 if (!(design in NAMES)) { console.error('unknown design: ' + design); process.exit(1); }
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
-let inherit = 0, everyone = 0;
-if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
+let inherit = 0, everyone = 0, bare = 0;
+if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else if (key === 'bare') bare = Number(v); else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
 if (w.nest) { console.error('the idle side needs a world without the nest rule'); process.exit(1); }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);
 // what is usual in this world, so that the signal of the level designs swings about zero: the median over the bodies, now
@@ -61,7 +64,7 @@ const taste0 = med(w.bodies.map(o => (w.nutAt(o.cx, o.cy, w.nut) / w.nutrientCap
 const ZERO = ['nC', 'nP', 'nK', 'nH', 'nB', 'mCil', 'mTurn', 'mJoint', 'adapt', 'sA', 'sB', 'vE', 'sT', 'sW', 'mBite', 'hE', 'mVoice', 'mSec', 'nLife'];
 // the design on one part; driven: the signal moves the cilia. idle: the same strength goes to the gland (mSec), which does nothing here
 function wire(p, driven) {
-  for (const key of ZERO) if (p[key]) p[key] = 0; p.nn = []; p.leak = 1; if (!(p.nerve >= 0.5)) p.nerve = 0.5; let out = 0, turn = 0;
+  for (const key of ZERO) if (p[key]) p[key] = 0; p.nn = []; if (bare && !driven) return; /* (bare: no circuit, and the nerve tissue the resident had) */ p.leak = 1; if (!(p.nerve >= 0.5)) p.nerve = 0.5; let out = 0, turn = 0;
   if (design === 'dwell' || design === 'chase') { p.nC = 3; p.nB = clamp(-3 * taste0, -2, 2); out = design === 'dwell' ? -1 : 1; }
   else if (design === 'turn') { p.adapt = 1; p.nC = -2; p.nB = -1; turn = 0.75; }
   else if (design === 'crowd') { p.sA = 1.5; p.sB = 1.5; p.nB = clamp(-1.5 * smell0, -2, 2); out = 1; }
@@ -73,7 +76,7 @@ function wire(p, driven) {
 const ciliated = p => (p.cilia || 0) > 0.05 && p.beat !== 0;
 // both sides must pay the same for their wiring: checked on a copy of one part, after the same tidying the genome gets
 const wiringPart = (() => { const o = w.bodies.find(o => o.g.parts.some(ciliated)); if (!o) return [0, 0]; return [true, false].map(d => { const g = JSON.parse(JSON.stringify(o.g)); for (const p of g.parts) if (ciliated(p)) wire(p, d); G.sanitize(g); return +A.neural.wiring(g.parts.find(ciliated)).toFixed(6); }); })();
-if (Math.abs(wiringPart[0] - wiringPart[1]) > 1e-6) { console.error('the two sides do not pay the same for their wiring: ' + wiringPart.join(' against ')); process.exit(1); }
+if (!bare && Math.abs(wiringPart[0] - wiringPart[1]) > 1e-6) { console.error('the two sides do not pay the same for their wiring: ' + wiringPart.join(' against ')); process.exit(1); }
 const give = (g, driven) => { let any = false; for (const p of g.parts) if (ciliated(p)) { wire(p, driven); any = true; } if (any) G.sanitize(g); return any; };
 // how much of the driven circuit a genome carries: on its ciliated parts, the strongest (sense connection x drive of the cilia) against the design's, with the nerve
 // tissue and the kind of reading it needs. 1 = as designed, 0 = none, negative = the opposite. (Not defined for the turn design, which also needs a neuron.)
@@ -96,6 +99,6 @@ for (let i = 0; i < 30 * T && w.bodies.length; i++) {
 }
 for (const o of w.bodies) if (o.tag && o._cn > 5) { const m = o._c1 / o._cn; sdS[o.tag] += Math.sqrt(Math.max(0, o._c2 / o._cn - m * m)); sdN[o.tag]++; } // how much one body's cilia drive varied over its own time
 const now = [0, count(1), count(2)], per = (a, j) => a[j] / Math.max(1, life[j]), rate = (n, j) => n / Math.max(1, life[j]) * 1000, two = f => [0, f(1), f(2)];
-console.log(JSON.stringify({ design, world: file.split('/').pop().replace(/\.json(\.gz)?$/, ''), set: setArg || '', T, k, side, inherit, everyone, kept: keptSeries, t: Math.round(w.t), bodies0, given, bodies: w.bodies.length, taste0: +taste0.toFixed(3), smell0: +smell0.toFixed(3), wiringPart, wiring0, share0, shareEnd: share(), series,
+console.log(JSON.stringify({ design, world: file.split('/').pop().replace(/\.json(\.gz)?$/, ''), set: setArg || '', T, k, side, inherit, everyone, bare, kept: keptSeries, t: Math.round(w.t), bodies0, given, bodies: w.bodies.length, taste0: +taste0.toFixed(3), smell0: +smell0.toFixed(3), wiringPart, wiring0, share0, shareEnd: share(), series,
   water: two(j => per(water, j)), income: two(j => per(inc, j)), speed: two(j => per(dist, j)), cd: two(j => cdS[j] / Math.max(1, cdN[j])), ct: two(j => ctS[j] / Math.max(1, cdN[j])), cdSd: two(j => sdS[j] / Math.max(1, sdN[j])),
   birth: two(j => rate(births[j], j)), death: two(j => rate(was[j] + births[j] - now[j], j)), bodySeconds: life.slice() }));
