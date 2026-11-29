@@ -1097,3 +1097,38 @@ A2: segments 5/8 | 6000 -> 8500 s | births 10489 | end bodies 626, generation 37
 B3: segments 4/6 | 9541 -> 11541 s | births 11077 | end bodies 575, generation 55 | broken 0 | unexplained fast ends 0 | known tremors 1 | not numbers 0 | blocked 0 | reload checks 36, differing 1 | largest ledger gap 2.0e-4 | worst step 640 ms | wall min 25.4 25.5 22.2 25.2 | trouble: ["at 9794 s the reloaded world went a different way"]
 C2: segments 8/8 | 4000 -> 8000 s | births 15050 | end bodies 480, generation 48.7 | broken 0 | unexplained fast ends 0 | known tremors 0 | not numbers 0 | blocked 0 | reload checks 72, differing 0 | largest ledger gap 1.2e-3 | worst step 159 ms | wall min 6.5 7 8.1 8.2 8.4 8.4 8.9 9.4 | trouble: []
 D2: segments 8/8 | 4000 -> 8000 s | births 7852 | end bodies 274, generation 48.3 | broken 0 | unexplained fast ends 0 | known tremors 0 | not numbers 0 | blocked 0 | reload checks 72, differing 0 | largest ledger gap 1.8e-4 | worst step 215 ms | wall min 5.2 3.5 8 8 7.7 5 5.1 6.1 | trouble: []
+
+=== 2026-11-29: what the commentary notebook costs a step, measured by the clock (correction of "8-10 % of a step") ===
+(other computations were running on the same machine during these: absolute values are larger than alone; the ratios are inside one run)
+node <scratch>/obs/inner.js <world> 600      (the engine's step timed INSIDE the notebook's wrapper; the difference is the notebook and its wrapper)
+  t=521   bodies 315 | a step with the notebook 19.945 ms | the engine inside it 19.787 ms | the notebook and its wrapper 0.158 ms = 0.79 %
+  t=4521  bodies 506 | a step with the notebook 49.696 ms | the engine inside it 49.368 ms | the notebook and its wrapper 0.328 ms = 0.66 %
+  t=12562 bodies 501 | a step with the notebook 61.666 ms | the engine inside it 61.356 ms | the notebook and its wrapper 0.310 ms = 0.50 %
+node <scratch>/obs/onoff.js <world> 300 4    (the same world, the same 300 steps, with and without the notebook, 4 times each in turn)
+  t=12552 bodies 497 segments 1499 | with 53.77 50.78 52.82 52.39 -> least 50.78 | without 53.24 54.15 55.60 55.21 -> least 53.24 ms per step
+  t=511   bodies 317 segments 373  | with 14.95 13.22 12.68 11.88 -> least 11.88 | without 12.89 12.29 15.58 14.87 -> least 12.29 ms per step
+node <scratch>/obs/where.js <world> 600      (timers on the notebook's own functions; the timers themselves add to these)
+  t=12562: tick 0.529 ms per step (of which moved 0.373, region 0.220) | sample 4.86 ms per call, 10 calls in 600 steps | analyse 3.86 ms per call, 2 calls
+the sampling profiler (node <scratch>/step-prof.js, 200 steps, t=12549): SELF 8.6 % on "w.step alife2-observer.js:264" (the one-line wrapper);
+  the same with --no-turbo-inlining: 8.5 %. Why the sampler puts that share on the wrapper is not known. The earlier table row came from this number.
+
+=== 2026-11-29: what carrying the designed dwell circuit costs a resident (the engine's own books; nothing run) ===
+node <scratch>/obs/cost.js <world> [rules]   (each ciliated body in four states: as it is / circuit genes cleared / the dwell circuit / the circuit and nerve tissue 0.5)
+plain-evolved (usual water, t 3200, 491 of 585 bodies have cilia): nerve tissue gene on the ciliated parts median 0.14; none at 0.5 or more
+  as it is   upkeep 0.05168 per body per s | wiring 3.40 (x 0.001 = 0.00340) | nerve volume 0.0230
+  cleared    upkeep 0.04833                | wiring 0.05                     | nerve volume 0.0230
+  circuit    upkeep 0.05541                | wiring 7.12                     | nerve volume 0.0230
+  + tissue   upkeep 0.05758                | wiring 7.32                     | nerve volume 0.0814
+  the circuit against none: +0.00707 = 14.7 % of the upkeep; the nerve tissue: +0.00217 = 4.0 %; both: +0.00925 = 18.7 %; build cost unchanged
+  the resident's own wiring against none: +0.00335 = 6.7 % of the upkeep
+still-evolved with vents=1 (t 3200, 309 of 319 bodies have cilia): nerve tissue median 0.14; none at 0.5 or more
+  as it is   upkeep 0.05051 | wiring 2.70 | nerve volume 0.0306
+  cleared    upkeep 0.04781 | wiring 0.00 | nerve volume 0.0306
+  circuit    upkeep 0.05276 | wiring 4.96 | nerve volume 0.0306
+  + tissue   upkeep 0.05530 | wiring 5.16 | nerve volume 0.1056
+  the circuit against none: +0.00496 = 12.7 %; the nerve tissue: +0.00254 = 4.6 %; both: +0.00750 = 17.3 %
+  the resident's own wiring against none: +0.00270 = 6.9 %
+node <scratch>/obs/ledger.js <world> 100 [rules]   (the ledger over 100 s, per body per second)
+  usual water:          taken in 0.0926 | upkeep 0.0530 | cilia 0.0078 | nerve signals 0.0011 | digestion 0.0066 | lost at a full store 0.0051 | fixed cost of eggs 0.0040 | left in the dead 0.0109 | store full 5.3 % of the time
+  still water + vents:  taken in 0.1119 | upkeep 0.0516 | cilia 0.0061 | nerve signals 0.0010 | digestion 0.0121 | lost at a full store 0.0114 | fixed cost of eggs 0.0046 | left in the dead 0.0191 | store full 2.3 % of the time
+  left after upkeep, cilia, nerve signals and digestion: 0.0241 (usual water), 0.0411 (still water + vents) per body per second
