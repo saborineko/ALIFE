@@ -15,15 +15,20 @@
 //   hold      once a second the body is put back where it was first seen (a child: where it was laid): it stays in its place whatever the water does.
 //             Perfect anchoring for nothing. With the rule `advect` the water (and what is dissolved in it) then flows past the body; without it nothing changes
 //             for the dissolved food, which stays on the grid anyway. Compared with `none`.
+//   stay      while a grain lies within reach of one of its mouths, the body does not swim (its cilia rest and cost nothing); otherwise it is left alone.
+//             Perfect handling of food it has bumped into, no knowledge of where food is. Compared with `none`.
+//   seek      `stay`, and besides: while no grain is at its mouth, the body is turned once a second (by at most `turn` radians) so that the push of its
+//             cilia points to the nearest grain within `see` units of its middle. Perfect knowledge of the grains near it, perfect steering, perfect handling.
+//             Compared with `stay` (what knowing where the food is adds) or with `none`.
 //   none      left alone.
 // Read like tools/alife2-design-assay.js: the same split is run twice (`other` gives the first way of moving to the other half) and the two runs are compared.
 // Usage: node tools/alife2-oracle.js <seconds> <world.json(.gz)> <wayA> <wayB> run <k> [other|-] [key=value,...]     (one JSON line)
 //        settings: rules to switch on (vents=1, still=25, ...), numbers of the world (flow, ventArea, ventRadius, ventLean, ventLife, nutrientDiffuse, nutrientRegrow),
-//        and of the tool: reach=<cells> (default 1), every=<seconds between jumps> (default 20), turn=<radians a second> (default 1), lag=<seconds> (default 1)
+//        and of the tool: reach=<cells> (default 1), every=<seconds between jumps> (default 20), turn=<radians a second> (default 1), lag=<seconds> (default 1), see=<units> (default 6)
 //        node tools/alife2-oracle.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
 for (const f of ['development', 'neural', 'physics', 'organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
-const WAYS = { jump: 'いちばん濃いマスへ置く', rjump: '無作為なマスへ置く', steer: '自分の泳ぎで、いちばん濃いほうへ向ける', straight: '自分の泳ぎで、無作為な向きを保つ', grad: '自分の泳ぎで、身体の幅で読める傾きの上りへ向ける', klino: '水が薄くなっていくあいだ、無作為に向きを変える', rturn: '同じ頻度で、水と無関係に向きを変える', hold: 'その場に留める（流されない）', none: '何もしない' };
+const WAYS = { jump: 'いちばん濃いマスへ置く', rjump: '無作為なマスへ置く', steer: '自分の泳ぎで、いちばん濃いほうへ向ける', straight: '自分の泳ぎで、無作為な向きを保つ', grad: '自分の泳ぎで、身体の幅で読める傾きの上りへ向ける', klino: '水が薄くなっていくあいだ、無作為に向きを変える', rturn: '同じ頻度で、水と無関係に向きを変える', hold: 'その場に留める（流されない）', stay: '口の届くところに粒があるあいだ、泳がない', seek: '近くの粒へ向かい、口が届いたら泳がない', none: '何もしない' };
 if (process.argv[2] === 'report') {
   const rows = fs.readFileSync(process.argv[3], 'utf8').split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l)), mean = l => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), sd = l => { const m = mean(l); return l.length > 1 ? Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / (l.length - 1)) : 0; };
   const sg = (x, d) => (x >= 0 ? '+' : '') + x.toFixed(d), pm = (l, d) => sg(mean(l), d) + ' ± ' + (sd(l) / Math.sqrt(l.length)).toFixed(d) + '（' + l.map(x => sg(x, d)).join('、') + '）';
@@ -44,9 +49,9 @@ if (process.argv[2] === 'report') {
 const [secs, file, wayA, wayB, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), k = Number(kArg), G = A.genome, P = A.physics, side = sideArg === 'other' ? 2 : 1;
 if (!(wayA in WAYS) || !(wayB in WAYS)) { console.error('ways: ' + Object.keys(WAYS).join(', ')); process.exit(1); }
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
-let reach = 1, every = 20, turnMax = 1, lag = 1;
+let reach = 1, every = 20, turnMax = 1, lag = 1, see = 6;
 if (setArg) { const on = {}, NUM = ['flow', 'ventArea', 'ventRadius', 'ventLean', 'ventLife', 'nutrientDiffuse', 'nutrientRegrow'];
-  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'reach') reach = Number(v); else if (key === 'every') every = Number(v); else if (key === 'turn') turnMax = Number(v); else if (key === 'lag') lag = Math.max(1, Math.round(Number(v))); else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
+  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'reach') reach = Number(v); else if (key === 'every') every = Number(v); else if (key === 'turn') turnMax = Number(v); else if (key === 'lag') lag = Math.max(1, Math.round(Number(v))); else if (key === 'see') see = Number(v); else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
   w.enable(on); if (w.vents && w.ventInit && setArg.includes('vent') && !('vents' in on)) w.ventInit(); }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k), pr = G.rng(9300 + k), TAU = 2 * Math.PI, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const way = tag => (tag === side ? wayA : wayB), cell = w.cell, cols = w.cols, rows = w.rows, cap = w.nutrientCap;
@@ -64,6 +69,13 @@ function rotate(o, d) { const b = o.b, c = P.com(b), cs = Math.cos(d), sn = Math
     rx = b.vx[q] - vx; ry = b.vy[q] - vy; b.vx[q] = vx + rx * cs - ry * sn; b.vy[q] = vy + rx * sn + ry * cs; }
   if (b.th != null) b.th += d; P.pose(b); }
 const wrapA = a => a - TAU * Math.round(a / TAU);
+// grains: is one within reach of a mouth of this body (as the engine counts reach), and where is the nearest one within `see` units of its middle
+function grainsNear(o, R, fn) { const c0 = Math.floor((o.cx - R) / cell), c1 = Math.floor((o.cx + R) / cell), r0 = Math.max(0, Math.floor((o.cy - R) / cell)), r1 = Math.min(rows - 1, Math.floor((o.cy + R) / cell));
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) for (const f of w.grid[r * cols + ((c % cols) + cols) % cols]) if (f.e > 0) fn(f); }
+function atMouth(o) { const ms = o.prof.mouths; if (!ms.length) return false; let hit = false;
+  grainsNear(o, (o.ext || 3) + 2, f => { if (hit) return; for (const m of ms) { const s = o.b.segs[m.seg]; let dx = f.x - s.bx; dx -= w.W * Math.round(dx / w.W); const dy = f.y - s.by; if (Math.sqrt(dx * dx + dy * dy) < m.gape + f.size * 0.5) { hit = true; return; } } }); return hit; }
+function nearestGrain(o) { let best = null, bd = see * see; grainsNear(o, see, f => { let dx = f.x - o.cx; dx -= w.W * Math.round(dx / w.W); const dy = f.y - o.cy, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = [dx, dy]; } }); return best; }
+{ const sense0 = w.sense.bind(w); w.sense = function (o) { sense0(o); if (o._stay) o.b.cmd.drive = 0; }; } // (a body told to stay does not swim: the engine sets how hard the cilia beat here, and nowhere else)
 // the slope of the dissolved food across the body: read at the body's own reach to either side of its middle (null: flat)
 function slope(o) { let R = 1; for (const s of o.b.segs) if (!s.gone && s.ax != null) { const d = Math.hypot((s.ax + s.bx) * 0.5 - o.cx, (s.ay + s.by) * 0.5 - o.cy); if (d > R) R = d; }
   const y0 = clamp(o.cy - R, 0, w.H), y1 = clamp(o.cy + R, 0, w.H), gx = w.nutAt(o.cx + R, o.cy, w.nut) - w.nutAt(o.cx - R, o.cy, w.nut), gy = w.nutAt(o.cx, y1, w.nut) - w.nutAt(o.cx, y0, w.nut); return gx * gx + gy * gy > 1e-20 ? Math.atan2(gy, gx) : null; }
@@ -84,6 +96,8 @@ for (let i = 0; i < 30 * T && w.bodies.length; i++) {
       else { if (o._dir == null || sec >= o._until) { o._dir = pr() * TAU; o._until = sec + 60; } want = o._dir; }
       const d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) rotate(o, d); const h2 = push(o); if (h2 != null) { aimS[j] += Math.cos(wrapA(want - h2)); aimN[j]++; } }
     else if (how === 'hold') { if (o._hx == null) { o._hx = o.cx; o._hy = o.cy; } else { let dx = o._hx - o.cx; dx -= w.W * Math.round(dx / w.W); const dy = o._hy - o.cy; if (dx * dx + dy * dy > 1e-12) { shift(o, dx, dy); moved[j] += Math.hypot(dx, dy); } } }
+    else if (how === 'stay' || how === 'seek') { o._stay = atMouth(o); if (o._stay) { moved[j]++; continue; }
+      if (how === 'seek') { const h = push(o), g = h == null ? null : nearestGrain(o); if (g) { const want = Math.atan2(g[1], g[0]), d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) rotate(o, d); const h2 = push(o); if (h2 != null) { aimS[j] += Math.cos(wrapA(want - h2)); aimN[j]++; } } } }
     else if (how === 'grad') { const h = push(o); if (h == null) continue; const want = slope(o); if (want != null) { const d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) { rotate(o, d); moved[j]++; } } aimAt(o, j); }
     else if (how === 'klino' || how === 'rturn') { if (push(o) == null) continue; if (o._turn) { rotate(o, (pr() * 2 - 1) * turnMax); moved[j]++; } aimAt(o, j); } }
 }
