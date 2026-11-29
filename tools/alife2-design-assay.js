@@ -26,6 +26,7 @@
 //         late=1 (in a world with the rule wireLate): the driven side's circuit is built only in the full-grown body (part gene nAt = 1): the young carry
 //         no circuit and pay for none; they still carry the nerve tissue.
 //         price=<factor>: a what-if, in this process only: every nerve connection costs <factor> times the world's price (C.synapse). The world's files are not changed.
+//         (the world's own rule for the price of nerves is nervePrice=<factor>, switched like any rule; ventArea, ventRadius, ventLean, ventLife set the vents)
 //         nerves=<factor>: the same for all that a nerve costs: connections (C.synapse), signals (C.spike) and nerve tissue (upkeep.nerve).)
 //        node tools/alife2-design-assay.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
@@ -60,7 +61,7 @@ if (!(design in NAMES)) { console.error('unknown design: ' + design); process.ex
 { const m = setArg && /(?:^|,)price=([^,]+)/.exec(setArg); if (m) A.organs.C.synapse *= Number(m[1]); const n = setArg && /(?:^|,)nerves=([^,]+)/.exec(setArg); if (n) { const f = Number(n[1]); A.organs.C.synapse *= f; A.organs.C.spike *= f; A.organs.C.upkeep.nerve *= f; } } // (before the world is read: a body's upkeep is worked out when it is formed)
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
 let inherit = 0, everyone = 0, bare = 0, late = 0;
-if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else if (key === 'bare') bare = Number(v); else if (key === 'late') late = Number(v); else if (key === 'price' || key === 'nerves') continue; else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
+if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else if (key === 'bare') bare = Number(v); else if (key === 'late') late = Number(v); else if (key === 'price' || key === 'nerves') continue; else if (['ventArea', 'ventRadius', 'ventLean', 'ventLife', 'nutrientDiffuse', 'nutrientRegrow'].includes(key)) w[key] = Number(v); /* (numbers of the world, set before its rules are switched) */ else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
 if (w.nest) { console.error('the idle side needs a world without the nest rule'); process.exit(1); }
 if (late && !w.wireLate) { console.error('late=1 needs a world with the rule wireLate'); process.exit(1); }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);

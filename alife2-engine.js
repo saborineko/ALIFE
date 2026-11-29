@@ -131,6 +131,13 @@
                                           //     a tenth of what the same connections cost in the adult. A full-grown body pays exactly what it paid before. No new number.
                                           //     0 = the earlier rule: connections cost the same in a newborn as in the adult it grows into, whatever its size.
                                           //     The circuit itself works the same at every size under both rules. (Experiment: docs/alife2/prereg/2026-11-27-stage1-wiring.md)
+    nervePrice: 0,                        // > 0 = all that a nerve costs is multiplied by this: the upkeep of nerve tissue, of connections, and the cost of signals.
+                                          //     0 = the listed prices (organs C: nerve 0.04 per volume, synapse 0.001 per unit of strength, spike 0.004 per unit of
+                                          //     signal, each per second). The viewer's box sets 0.1. Why a tenth: at the listed prices ONE reflex (a sense wired to the
+                                          //     cilia of a part) adds 15-26 % to a body's upkeep, which is what a whole nervous system takes in animals (the blowfly's
+                                          //     retina about 8 % of its resting metabolism, an ant's brain about a quarter of the body's energy, ours about a fifth); and
+                                          //     what a body can gain here by steering perfectly to richer water is less than what that one reflex costs
+                                          //     (docs/ALIFE2.md, "a place"). Nothing is rewarded: nerves are cheaper to carry, whether they are used is selection's.
     pair: 0,                              // 1 = the two segments of a left-right pair appear at the same stage of growth. 0 = each segment appears in its turn, so a growing body has
                                           //     one of a pair before the other: one eye, one ear, cilia on one side (a quarter to a half of the stages a paired body grows through).
     solid: 0,                             // 1 = (where bodies touch) a body is a solid thing along its whole length. Each segment is a rod with rounded sides from its near end to
@@ -159,6 +166,12 @@
                                           // this many times more slowly. With the usual mixing dissolved food evens out over about 50 units in the time it takes to regrow, far
                                           // more than a body travels in its life, so the water within a body's reach is all alike; in still water a body drains its own
                                           // surroundings and the water a few cells away is richer. The viewer's box sets 25.
+    advect: 0,                            // 1 = what is dissolved in the water (food, and the two substances bodies leak) is carried sideways with the tide, as bodies and
+                                          //     grains are. 0 = the earlier rule: the tide moves bodies and grains, and what is dissolved stays where it is in the world's
+                                          //     grid, so a drifting body is swept to and fro over the dissolved food (10 units each way every 90 s in the open sea): it cannot
+                                          //     stay with a rich patch of water, and it cannot drain its own. With the rule a body that does not swim stays in the same water.
+                                          //     Only the sideways part of the tide is used: its up-and-down part moves a body by less than one cell of the grid (3.6 of 4).
+                                          //     What is dissolved keeps its concentration as it is carried (the water is not squeezed where the tide is uneven).
     vents: 0,                             // 1 = dissolved food wells up unevenly. The speed at which the water regains its dissolved food is multiplied by ventLean everywhere
                                           // and, inside a few small discs (vents), by as much more as keeps the mean over the water at 1: the same capacity to regrow, gathered
                                           // into places. There is one vent per ventArea of water, of radius ventRadius; each lasts about ventLife seconds, fades out over 30 s, and
@@ -314,7 +327,7 @@
       const was = o.hp && o.plan ? new Map(o.plan.segs.map((s, i) => [s.addr, o.hp[i]])) : null;
       const kept = this.keep && o.b && o.plan ? this.mindOf(o, true) : null;
       const mind = !kept && this.carry && o.b && o.plan ? { t: o.b.t, seg: new Map(o.plan.segs.map((s, i) => { const q = o.b.segs[i]; return [s.addr, [q.a, q.m, q.mA, q.mB, q.mV, q.v, q.na ? Float64Array.from(q.na) : null, q.nA, q.nB, q.nV, q.nw ? Float64Array.from(q.nw) : null, q.nz ? Float64Array.from(q.nz) : null, q.sz ? Float64Array.from(q.sz) : null]]; })) } : null;
-      o.plan = A.development.develop(o.g, { stage: o.stage, maxSegs: this.maxSegs, pair: this.pair, late: this.wireLate, ends: this.wireEnds ? this : null }); o.prof = A.organs.profile(o.plan, this.wireGrow);
+      o.plan = A.development.develop(o.g, { stage: o.stage, maxSegs: this.maxSegs, pair: this.pair, late: this.wireLate, ends: this.wireEnds ? this : null }); o.prof = A.organs.profile(o.plan, this.wireGrow, this.nervePrice);
       if (was) { o.hp = o.plan.segs.map(s => (was.has(s.addr) ? was.get(s.addr) : 1)); if (this.solid) for (let i = 1; i < o.hp.length; i++) { const pa = o.plan.segs[i].parent; if (pa > 0 && o.hp[pa] <= 0) o.hp[i] = 0; } } // (solid) nothing grows beyond a cut
       o.b = A.physics.build(o.plan, { x, y, angle: ang, env: { fluid: 1, ground: false, gravity: 4, flowX: 0, flowY: 0 } });
       // lay the body's own centre on (x, y)
@@ -432,6 +445,7 @@
       if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.advect != null && !!o.advect !== !!this.advect) { this.advect = o.advect ? 1 : 0; this.log('世界の設定を変更：水に溶けたもの（栄養・匂い）が潮と一緒に横へ運ばれる規則を' + (this.advect ? '有効にした' : '無効にした（溶けたものは格子に留まり、身体と粒だけが運ばれる）')); }
       if (o.still != null && o.still !== this.still) { this.still = o.still > 0 ? o.still : 0; this.log('世界の設定を変更：混ざりにくい水（水に溶けたものが隣のマスへ移る速さを遅くする）を' + (this.still > 0 ? '有効にした（' + this.still + ' 分の 1）' : '無効にした')); }
       if (o.vents != null && !!o.vents !== !!this.vents) { this.vents = o.vents ? 1 : 0; if (this.vents) this.ventInit(); else { this.ventList = null; this.vf = null; } this.log('世界の設定を変更：溶存栄養の湧き場（回復の速さを狭い場所に集める。世界全体の回復の力は同じ）を' + (this.vents ? '有効にした（' + this.ventList.length + ' か所、半径 ' + this.ventRadius + '、約 ' + this.ventLife + ' 秒で場所が変わる）' : '無効にした')); }
       if (o.wave != null && o.wave !== this.wave) { this.wave = o.wave > 0 ? o.wave : 0; this.log('世界の設定を変更：豊かさの波（溶存栄養の回復と粒の供給が、波として世界を移動する）を' + (this.wave > 0 ? '有効にした（周期 ' + this.wave + ' 秒）' : '無効にした')); }
@@ -449,7 +463,8 @@
       if (o.nibble != null && !!o.nibble !== !!this.nibble) { this.nibble = o.nibble ? 1 : 0; this.log('世界の設定を変更：飲み込めない粒を口が削って食べられる規則を' + (o.nibble ? '有効にした' : '無効にした')); }
       if (o.budget != null && !!o.budget !== !!this.budget) { this.budget = o.budget ? 1 : 0; this.log('世界の設定を変更：出生の収支を合わせる規則（子は卵の予算で作れる段階で生まれる）を' + (o.budget ? '有効にした' : '無効にした')); }
       if (o.cast != null && !!o.cast !== !!this.cast) { this.cast = o.cast ? 1 : 0; this.log('世界の設定を変更：卵を親からどれだけ離して産むかが遺伝し、変異する規則を' + (o.cast ? '有効にした（0 から始まる）' : '無効にした（卵は親のすぐ脇に産まれる）')); }
-      if (o.wireGrow != null && !!o.wireGrow !== !!this.wireGrow) { this.wireGrow = o.wireGrow ? 1 : 0; for (const q of this.bodies) { const pr = A.organs.profile(q.plan, this.wireGrow); q.prof.basal = pr.basal; q.prof.wireCost = pr.wireCost; } this.log('世界の設定を変更：神経の配線の維持費が、体節の育ち具合（成体の体積に対する今の体積）に比例する規則を' + (o.wireGrow ? '有効にした（成体が払う額は変わらない）' : '無効にした（新生個体も成体と同じ額を払う）')); }
+      if (o.wireGrow != null && !!o.wireGrow !== !!this.wireGrow) { this.wireGrow = o.wireGrow ? 1 : 0; for (const q of this.bodies) { const pr = A.organs.profile(q.plan, this.wireGrow, this.nervePrice); q.prof.basal = pr.basal; q.prof.wireCost = pr.wireCost; } this.log('世界の設定を変更：神経の配線の維持費が、体節の育ち具合（成体の体積に対する今の体積）に比例する規則を' + (o.wireGrow ? '有効にした（成体が払う額は変わらない）' : '無効にした（新生個体も成体と同じ額を払う）')); }
+      if (o.nervePrice != null && (o.nervePrice > 0 ? o.nervePrice : 0) !== this.nervePrice) { this.nervePrice = o.nervePrice > 0 ? o.nervePrice : 0; for (const q of this.bodies) { const pr = A.organs.profile(q.plan, this.wireGrow, this.nervePrice); q.prof.basal = pr.basal; q.prof.wireCost = pr.wireCost; } this.log('世界の設定を変更：神経にかかる費用（神経組織・結合・信号）を' + (this.nervePrice > 0 ? this.nervePrice + ' 倍にした' : '元の値段に戻した')); }
       if (o.pair != null && !!o.pair !== !!this.pair) { this.pair = o.pair ? 1 : 0; for (const q of this.bodies) if (q.stage < 1) { q.nextCost = null; const root = q.b.segs[0]; this.form(q, q.cx, q.cy, Math.atan2(root.dy, root.dx)); } this.log('世界の設定を変更：左右の対が成長の同じ段階で一緒に現れる規則を' + (o.pair ? '有効にした' : '無効にした')); }
       if (o.solid != null && !!o.solid !== !!this.solid) { this.solid = o.solid ? 1 : 0; for (const q of this.bodies) { q.b.hard = !!this.solid; q.self = this.solid && !q.b.rigid ? this.selfPairs(q) : null; if (q.hp) this.wound(q); } this.log('世界の設定を変更：身体を全長にわたって固い物体として扱う規則（側面の接触・自分自身との接触・関節の止まり・失った組織の重さ・切断）を' + (o.solid ? '有効にした' : '無効にした')); }
       if (o.wireEnds != null && !!o.wireEnds !== !!this.wireEnds) { this.wireEnds = o.wireEnds ? 1 : 0; for (const q of this.bodies) { q.nextCost = null; const root = q.b.segs[0]; this.form(q, q.cx, q.cy, Math.atan2(root.dy, root.dx)); } this.log('世界の設定を変更：相手（感覚・効果器・隣の体節）のある結合だけを作り、相手の無い結合には維持費がかからない規則を' + (o.wireEnds ? '有効にした（身体のすることは変わらない）' : '無効にした')); }
@@ -739,6 +754,30 @@
     }
     // dissolved food at a point, interpolated between cell centres (so a body can, in principle, tell one side from the other)
     // What bodies leak spreads through the water and fades. Every living body leaks where it is, in proportion to its resting metabolism.
+    // (advect) the tide carries what is dissolved, sideways, cell by cell at the speed flowAt gives at the cell's centre. Each row is a ring of cells. A cell's new
+    // value is its old one less what the water passing through its two faces brought of difference (so a stretch of water keeps its concentration where the tide is
+    // uneven: nothing piles up at the border of two seas). The value at a face is taken from the side the water comes from, corrected by the slope there
+    // (van Leer's limiter): carried to and fro for one tide, a hole two cells wide keeps about four tenths of its depth, where still water alone leaves one tenth.
+    tideCarry(dt) {
+      const { cols, rows, cell } = this, fields = this.scent ? [this.nut, this.scA, this.scB] : [this.nut], tank = !this.regions, calm = this.nest ? this.calm : null;
+      if (!this.adU || this.adU.length !== cols) { this.adU = new Float64Array(cols); this.adF = new Float64Array(cols); this.adQ = new Float64Array(cols); }
+      const u = this.adU, uf = this.adF, qf = this.adQ, k = dt / cell; let before = 0, after = 0;
+      if (this.ledger) { const nut = this.nut; for (let i = 0; i < nut.length; i++) before += nut[i]; }
+      for (let r = 0; r < rows; r++) {
+        const yc = (r + 0.5) * cell, o = r * cols;
+        if (tank) { if (yc >= this.yBottom) continue; const s = clamp((this.yBottom - yc) / 8, 0, 1) * Math.sin(TAU * (yc / this.yBottom * 1.5 + this.t / 180)); for (let c = 0; c < cols; c++) u[c] = (calm ? this.flow * calm[o + c] : this.flow) * s; }
+        else { const s = Math.sin(TAU * (yc / this.H * 1.5 + this.t / 180)), hf = this.hFlow; for (let c = 0; c < cols; c++) u[c] = (calm ? this.flow * hf[o + c] * calm[o + c] : this.flow * hf[o + c]) * s; }
+        for (let c = 0; c < cols; c++) uf[c] = 0.5 * (u[c] + u[c + 1 < cols ? c + 1 : 0]); // through the face on the right of cell c
+        for (const q of fields) {
+          for (let c = 0; c < cols; c++) { const a = uf[c], cp = c + 1 < cols ? c + 1 : 0; let up, dn, upup;
+            if (a >= 0) { up = q[o + c]; dn = q[o + cp]; upup = q[o + (c ? c - 1 : cols - 1)]; } else { up = q[o + cp]; dn = q[o + c]; upup = q[o + (cp + 1 < cols ? cp + 1 : 0)]; }
+            const d = dn - up; let v = up; if (d !== 0) { const rr = (up - upup) / d; if (rr > 0) v += 0.5 * (1 - (a < 0 ? -a : a) * k) * (2 * rr / (1 + rr)) * d; } qf[c] = v; }
+          let last = q[o + cols - 1], prev = qf[cols - 1], ufp = uf[cols - 1]; // (the row is changed in place: the cell on the left of cell 0 is the last one, as it was)
+          for (let c = 0; c < cols; c++) { const x0 = q[o + c], x = x0 - k * (uf[c] * (qf[c] - x0) - ufp * (prev - x0)); q[o + c] = x < 0 ? 0 : x; prev = qf[c]; ufp = uf[c]; }
+        }
+      }
+      if (this.ledger) { const nut = this.nut; for (let i = 0; i < nut.length; i++) after += nut[i]; this.ledger.tide = (this.ledger.tide || 0) + before - after; } // (what the uneven tide took out of the dissolved food, or, negative, put in: it evens out over a tide)
+    }
     stepScent(dt) {
       const { cols, rows } = this, k = this.still > 0 ? this.nutrientDiffuse / this.still : this.nutrientDiffuse, keep = 1 - this.scentDecay * dt;
       for (const o of this.bodies) { const i = this.cellAt(o.cx, clamp(o.cy, 0, this.H - 0.01)), e = this.scentRate * o.prof.basal * dt; this.scA[i] += e * o.g.odor; this.scB[i] += e * (1 - o.g.odor); }
@@ -830,7 +869,7 @@
       const hp = o.hp, segs = o.b.segs; if (!hp) return;
       if (this.solid) for (let i = 1; i < segs.length; i++) if (hp[i] <= 0 && !segs[i].gone) this.sever(o, i);
       for (let i = 0; i < segs.length; i++) { const h = hp[i], s = segs[i]; o.plan.segs[i].hp = h; if (s.base == null) s.base = [s.tauMax, s.cil, s.padCap || 0]; s.tauMax = s.base[0] * h; s.cil = s.base[1] * h; s.padCap = s.base[2] * h; s.hp = h; }
-      o.prof = A.organs.profile(o.plan, this.wireGrow); if (this.sound) this.soundBody(o);
+      o.prof = A.organs.profile(o.plan, this.wireGrow, this.nervePrice); if (this.sound) this.soundBody(o);
       if (this.solid) { A.physics.remass(o.b, hp); for (let i = 1; i < segs.length; i++) { const s = segs[i]; if (s.gone) { s.circ = false; s.a = 0; if (s.na) s.na.fill(0); if (s.nb) s.nb.fill(0); s.vk = 0; } } } // (what is gone weighs nothing, catches no water and carries no signal)
       if (hp[0] < 0.05 || o.prof.V < 0.3 * o.cleanV) o.dead = 'killed';
     }
@@ -1024,10 +1063,12 @@
 
     step() {
       const dt = this.dt, C = A.organs.C, P = A.physics, lg = this.ledger;
+      const nf = this.nervePrice > 0 ? this.nervePrice : 1, spike = nf === 1 ? C.spike : C.spike * nf, syn = nf === 1 ? C.synapse : C.synapse * nf; // (nervePrice) the price of signals and of connections in this world
       this.stepFood(dt);
       if (this.sound) this.stepSound();
       if (this.nest && this.tick % 30 === 0) this.stepMatter(dt * 30);
       if (this.scent && this.tick % 6 === 0) this.stepScent(dt * 6);
+      if (this.advect && this.tick % 6 === 0) this.tideCarry(dt * 6);
       if (this.vision || this.contact) this.index();
       if (this.contact) this.touch(dt);
       const born = [];
@@ -1099,9 +1140,9 @@
         const dg = Math.min(o.G, pr.digest * dt); o.G -= dg; o.E += dg * pr.eta; if (lg) lg.digest += dg * (1 - pr.eta); if (this.recycle) this.giveBack(o.cx, o.cy, dg * (1 - pr.eta));
         // spending
         if (this.sound) { const dC = b.ciliaUse - o.cil0, dW = b.work - o.work0; if (dC > 0) this.emit(o.cx, o.cy, o.sp, this.soundWork ? SND.muscle * P.K.cilia * dC * (o.vSelf || 0) : SND.cilia * dC, 'cilia'); if (dW > 0) this.emit(o.cx, o.cy, o.sp, SND.muscle * dW, 'muscle'); }
-        if (lg) { lg.basal += pr.basal * dt; lg.work += C.work * (b.work - o.work0); lg.cilia += C.ciliaWork * (b.ciliaUse - o.cil0); lg.nerve += C.spike * (b.nerveUse - o.nerve0); }
-        o.E -= pr.basal * dt + C.work * (b.work - o.work0) + C.ciliaWork * (b.ciliaUse - o.cil0) + C.spike * (b.nerveUse - o.nerve0); o.work0 = b.work; o.cil0 = b.ciliaUse; o.nerve0 = b.nerveUse;
-        if (this.rewire && b.wd) { let e = C.synapse * b.wd * dt; if (this.wireGrow && pr.wiring > 0 && pr.wireCost != null) e *= pr.wireCost / (pr.wiring * C.synapse); o.E -= e; if (lg) lg.basal += e; } // (rewire) upkeep follows the wiring that is there now: less for what has withered, more for what has formed
+        if (lg) { lg.basal += pr.basal * dt; lg.work += C.work * (b.work - o.work0); lg.cilia += C.ciliaWork * (b.ciliaUse - o.cil0); lg.nerve += spike * (b.nerveUse - o.nerve0); }
+        o.E -= pr.basal * dt + C.work * (b.work - o.work0) + C.ciliaWork * (b.ciliaUse - o.cil0) + spike * (b.nerveUse - o.nerve0); o.work0 = b.work; o.cil0 = b.ciliaUse; o.nerve0 = b.nerveUse;
+        if (this.rewire && b.wd) { let e = syn * b.wd * dt; if (this.wireGrow && pr.wiring > 0 && pr.wireCost != null) e *= pr.wireCost / (pr.wiring * syn); o.E -= e; if (lg) lg.basal += e; } // (rewire) upkeep follows the wiring that is there now: less for what has withered, more for what has formed
         // ((wireGrow) at the price this body pays for its wiring now, not at the adult's: a young body that pays a tenth for its connections gets a tenth back for those that
         // have withered. At the adult's price it got back more than it paid, and its wiring was a source of energy.)
         if (o.E > pr.Emax) { if (lg) lg.clip += o.E - pr.Emax; if (this.recycle) this.giveBack(o.cx, o.cy, o.E - pr.Emax); o.E = pr.Emax; }
@@ -1186,6 +1227,10 @@
         // body plans that only one or two bodies ever had keep their numbers but not their genome (worlds begun before this rule still carry them)
         clades: [...this.clades.values()].map(c => c.ended != null && c.members <= 2 && c.g ? Object.assign({}, c, { g: null }) : c), cladesDropped: this.cladesDropped || 0, genomesDropped: this.genomesDropped || undefined, faults: this.faults && this.faults.length ? this.faults : undefined /* (bodies taken out by the safety valve: written only if there are any) */, nearFaults: this.nearFaults && this.nearFaults.length ? this.nearFaults : undefined,
         bodies: this.bodies.map(o => { const b = o.b, r = b.segs[0]; return { id: o.id, stage: o.stage, age: o.age, E: o.E, G: o.G, egg: o.egg, grow: o.grow, x: o.cx, y: o.cy, angle: Math.atan2(r.dy, r.dx), life: o.life, eaten: o.eaten, absorbed: o.absorbed, kids: o.kids, path: o.path, born: o.born, home: o.home, v0: o.V0, s0: o.stage0, si: o.seepIn || undefined, so: o.seepOut || undefined, hd: o.held == null ? undefined : o.held, p2: o.p2 || undefined, got: o.got ? [o.got.id, o.got.g] : undefined, vo: o.voN ? [o.voOn ? 1 : 0, o.voN, o.voT || 0, o.voE || 0] : undefined, hp: o.hp || undefined, flesh: o.flesh || undefined, lost: o.lost || undefined, secreted: o.secreted || undefined, hs: o.hasty || undefined, tr: o.trembled || undefined,
+          // (sound) what the notebook remembers of this body between two notes: how much it had eaten at the last note on its voice (without it, a reloaded world put the
+          // body's next note under "has not eaten" where the world that ran on put it under "has eaten"), and its last three notes of place and loudness (without
+          // them, a reloaded world left out the listeners of the next three seconds)
+          ve: o.voEaten == null ? undefined : o.voEaten, vs: o.vs0 ? [o.vs0, o.vs1, o.vs2].map(z => (z && z.t != null ? [z.t, z.path, z.eaten, z.x, z.y, z.v] : null)) : undefined,
           sig: b.hasCircuit ? b.segs.map(q => q.a) : undefined,
           st: { x: Array.from(b.x), y: Array.from(b.y), vx: Array.from(b.vx), vy: Array.from(b.vy), t: b.t, work: b.work, heat: b.heat, cilia: b.ciliaUse, nerve: b.nerveUse, om: b.om || 0, th: b.th || 0, loc: b.loc ? Array.from(b.loc) : null, inertia: b.inertia == null ? null : b.inertia, carried: b.carried == null ? null : b.carried, cmd: b.cmd,
             segs: b.segs.map(q => [q.a, q.m, q.cd, q.ct, q.press, q.target, q.act, q.osc, q.dir, q.mA == null ? null : q.mA, q.mB == null ? null : q.mB, q.v == null ? null : q.v, q.mV == null ? null : q.mV, q.mo == null ? null : q.mo, q.na ? Array.from(q.na) : null, q.na ? [q.nA == null ? null : q.nA, q.nB == null ? null : q.nB, q.nV == null ? null : q.nV] : null].concat(q.nw || q.ate || q.mE != null || q.nE != null || q.theta != null || q.nz || q.sz ? [q.nw ? Array.from(q.nw) : null, q.ate || 0, q.mE == null ? null : q.mE, q.nE == null ? null : q.nE].concat(q.theta != null || q.nz || q.sz ? [q.theta == null ? null : q.theta] : []).concat(q.nz || q.sz ? [q.nz ? Array.from(q.nz) : null] : []).concat(q.sz ? [Array.from(q.sz)] : []) : [])), /* (the last number: the bend of the segment's joint as its neurons will read it at the next step, which is the bend before the last move, not the one the saved positions give) */ noise: o.noise, wander: o.wander, seen: o.seen || null, sx: o.sx, sy: o.sy, sdt: o.sdt || 0, taxDot: o.taxDot, taxLen: o.taxLen, taxN: o.taxN, work0: o.work0, cil0: o.cil0, nerve0: o.nerve0, nextCost: o.nextCost == null ? null : o.nextCost, nextStage: o.nextStage == null ? null : o.nextStage } }; })
@@ -1207,7 +1252,7 @@
         if (filled) w.log('保存のあとに足された遺伝子を、初期値で補った（' + of + ' 個の遺伝子型に、合わせて ' + filled + ' か所）。古い版で保存した世界を再開したため'); }
       for (const s of d.bodies) {
         const n = nodes.get(s.id), o = { id: s.id, g: n.g, stage: s.stage, age: s.age, G: s.G, egg: s.egg, grow: s.grow, dead: false, noise: 0, wander: 0, path: s.path, eaten: s.eaten, absorbed: s.absorbed, kids: s.kids, parent: n.parent, line: n.line, gen: n.gen, born: s.born, kind: n.kind, clade: n.clade, sig: s.sig || null, home: s.home || 0, taxDot: 0, taxLen: 0, taxN: 0, V0: s.v0, stage0: s.s0, seepIn: s.si || 0, seepOut: s.so || 0, held: s.hd == null ? undefined : s.hd, p2: s.p2 || 0, got: s.got ? { id: s.got[0], g: s.got[1] } : null, voOn: s.vo ? !!s.vo[0] : false, voN: s.vo ? s.vo[1] : 0, voT: s.vo ? s.vo[2] : 0, voE: s.vo ? s.vo[3] : 0, hp: s.hp || null, flesh: s.flesh || 0, secreted: s.secreted || undefined, lost: s.lost || 0 };
-        if (n.introduction) o.introduction = n.introduction; if (s.hs) o.hasty = s.hs; if (s.tr) o.trembled = s.tr;
+        if (n.introduction) o.introduction = n.introduction; if (s.hs) o.hasty = s.hs; if (s.tr) o.trembled = s.tr; if (s.ve != null) o.voEaten = s.ve; if (s.vs) { const mk = a => (a ? { t: a[0], path: a[1], eaten: a[2], x: a[3], y: a[4], v: a[5] } : undefined); o.vs0 = mk(s.vs[0]); o.vs1 = mk(s.vs[1]); o.vs2 = mk(s.vs[2]); }
         const baby = A.organs.profile(A.development.develop(o.g, { stage: o.g.birth, maxSegs: w.maxSegs, pair: w.pair })), C = A.organs.C;
         { const plan = A.development.develop(o.g, { maxSegs: w.maxSegs }); o.full = A.organs.profile(plan); o.gu = w.geneUse(o.g, plan); } o.life = s.life; { const y = w.yolkOf(o.g); o.eggCost = C.eggFixed + baby.buildCost + y * baby.Emax; o.eggE = y * baby.Emax; }
         w.form(o, s.x, s.y, s.angle); o.E = s.E;

@@ -1311,3 +1311,78 @@ test('still water: what is dissolved passes between cells more slowly, so a body
   { const w = new A.engine.World({ seed: 3, still: 25, scent: 1 }); w.seedWith(G.primordial(3)); for (let i = 0; i < 400; i++) w.step(); const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), sig = x => JSON.stringify([Array.from(x.nut), Array.from(x.scA), x.rand.state(), x.bodies.map(o => [o.cx, o.E])]); for (let i = 0; i < 300; i++) { w.step(); c.step(); } assert.strictEqual(sig(c), sig(w)); assert.strictEqual(c.still, 25);
     w.enable({ still: 0 }); assert.strictEqual(w.still, 0); w.enable({ still: 25 }); assert.strictEqual(w.still, 25); for (let i = 0; i < 30; i++) w.step(); }
 });
+
+test('every rule of the catalog at once, three more worlds: what shows in a reloaded world depends on what happens to happen in it', () => {
+  // The test above passed for months with a leak in the sound notebook (how much a body had eaten at the last note on its voice was not saved): in its one world
+  // no body ate between a note and a reload. It showed when two new rules changed what happens in that world. So the same comparison is made in three more
+  // worlds, which differ only in their random numbers; with the leak, all three differed within 25 steps.
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, rules = A.rules.normalize(Object.fromEntries(A.rules.catalog.map(r => [r.key, r.on])));
+  const zoo = [
+    G.create({ parts: [G.part({ len: 2.9, r0: 0.2, r1: 0.9, muscle: 0.04, skin: 0.08, cilia: 0.1, beat: 1, mouth: 0.4, gut: 0.5, gonad: 0.26, nerve: 0.26, range: 0.6, amp: 0.07, store: 0.09, stiff: 0.35 })], links: [G.link({ from: 0, to: 0, sym: 'none', n: 1, repeat: 3, at: 0.77, angle: -0.09, scale: 0.78 })] }),
+    G.create({ parts: [G.part({ len: 2, r0: 0.5, r1: 0.5, gut: 0.4, store: 0.4, nerve: 0.5, mouth: 0.3, cilia: 0.3, beat: 1 }), G.part({ len: 1.2, r0: 0.25, r1: 0.2, muscle: 0.5, amp: 0.5, range: 0.9, nerve: 0.5, cilia: 0.6, beat: 1, grip: 0.5, nLife: 0.5, nC: 1, sT: 1, mCil: 0.5, nn: [{ b: 0, k: 0.6, in: [['j', 3], ['t', 1, 0.5], ['c', 1, 0, 0.5]], out: [['C', 1.5], ['J', 0.5]] }] })], links: [G.link({ from: 0, to: 1, sym: 'mirror', at: 0.5, off: 0.9, angle: 1.3, scale: 1, repeat: 1 }), G.link({ from: 1, to: 1, sym: 'none', at: 1, off: 0, angle: 0.2, scale: 0.9, repeat: 2 })] }),
+    G.create({ parts: [G.part({ len: 1, r0: 0.5, r1: 0.5, skin: 0.1, cilia: 0.5, beat: 1, mouth: 0.4, gut: 0.5, gonad: 0.3, nerve: 0.4, gland: 0.3, mSec: 1, nB: 1, voice: 0.3, pitch: 0.4, mVoice: 1, ear: 0.3, hE: 1, eye: 0.2, vE: 1, sA: 1, sW: 1, mBite: -0.5 })] })];
+  for (const seed of [9, 10, 11]) { const w = new A.engine.World(Object.assign({}, rules, { seed, map: 'coast' })); w.seedWith(G.primordial(seed)); for (let i = 0; i < 18; i++) w.spawn(G.copy(zoo[i % 3]), 60 + (i % 6) * 2.2, 60 + Math.floor(i / 6) * 2.5, 1, null);
+    for (let i = 0; i < 240; i++) w.step(); const at = w.tick, c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save())));
+    for (const n of [1, 30, 90]) { while (w.tick < at + n) { w.step(); c.step(); } const a = JSON.parse(JSON.stringify(w.save())), b = JSON.parse(JSON.stringify(c.save()));
+      for (const key of Object.keys(a)) assert.strictEqual(JSON.stringify(b[key]), JSON.stringify(a[key]), 'seed ' + seed + ': "' + key + '" of the save is the same ' + n + ' steps after the reload'); } }
+});
+
+test('advect: what is dissolved goes to and fro with the tide and is back after one tide; a body that does not swim stays in the same water; without the rule nothing of this', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0, nutrientStart: 1 }, o));
+  assert.strictEqual(A.engine.DEFAULTS.advect, 0); assert.ok(A.rules.catalog.some(r => r.key === 'advect' && r.default === 0), 'offered by the pages, off unless chosen');
+  // 1. the known answer: in the tank every row moves as a whole (the tide there depends on depth and time only), with a period of 180 s. Holes two cells wide,
+  //    carried about 20 units away and back, must be where they were, not much shallower, and nothing may be made or lost.
+  { const w = empty({ advect: 1, scent: 1 }), { cols, rows, cell } = w, holes = [];
+    for (let h = 0; h < 12; h++) { const c0 = (h * 37) % cols, r0 = 1 + (h * 3) % Math.max(1, Math.floor(w.yBottom / cell) - 4); for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) { const i = (r0 + dr) * cols + (c0 + dc) % cols; w.nut[i] = 0.3; w.scA[i] = 1; holes.push(i); } }
+    const nut0 = Float32Array.from(w.nut), sum = a => a.reduce((x, y) => x + y, 0), s0 = sum(w.nut); let moved = 0;
+    for (let i = 0; i < 5400; i++) { w.step(); if (i === 1350) for (const j of holes) moved += w.nut[j]; }
+    const now = holes.reduce((x, j) => x + w.nut[j], 0) / holes.length; let lo = Infinity, hi = -Infinity, off = 0; for (let i = 0; i < w.nut.length; i++) { lo = Math.min(lo, w.nut[i]); hi = Math.max(hi, w.nut[i]); if (!holes.includes(i)) off += Math.abs(w.nut[i] - nut0[i]); }
+    assert.ok(moved / holes.length > 0.8, 'a quarter of a tide later the holes are somewhere else: ' + moved / holes.length);
+    assert.ok(now < 0.78, 'after a whole tide they are back, and not filled by the arithmetic: ' + now + ' (0.30 at the start)');
+    assert.ok(lo > 0.29 && hi < 1.0001, 'no new lows or highs: ' + lo + ' ' + hi); assert.ok(Math.abs(sum(w.nut) - s0) < 1e-3 * s0, 'nothing made or lost in a tide that is even along a row: ' + (sum(w.nut) - s0));
+    assert.ok(off < 0.8 * 0.7 * holes.length, 'what the rest of the water changed by is less than what the holes lacked: ' + off + ' of ' + 0.7 * holes.length);
+    assert.ok(sum(w.scA) > 0, 'the scents are carried too (and decay as before)'); }
+  // without the rule the same field does not move at all
+  { const w = empty({}); w.nut[5 * w.cols + 7] = 0.3; const a = Float32Array.from(w.nut); for (let i = 0; i < 600; i++) w.step(); assert.deepStrictEqual(Array.from(w.nut), Array.from(a)); }
+  // 2. what the rule is for: a body that cannot swim is carried by the tide. A patch of rich water is laid around it. A quarter of a tide later, with the rule
+  //    the body is still in the rich water; without it the body has been carried out of the patch, which stayed where it was in the grid.
+  const drifter = G.create({ parts: [G.part({ len: 1, r0: 0.4, r1: 0.4, cilia: 0, muscle: 0, mouth: 0, gut: 0.3, skin: 1, store: 0.8 })], links: [] }); // (a skin that takes nothing in, and a store to last: with a skin that absorbs, the body drains the water it stays in, which is the other thing the rule is for)
+  const after = advect => { const w = empty({ advect, nutrientStart: 0.2 }), x0 = w.W * 0.125, y0 = w.yBottom * 2 / 3, o = w.spawn(drifter, x0, y0, 1, null); o.E = o.prof.Emax;
+    const c0 = Math.floor(x0 / w.cell), r0 = Math.floor(y0 / w.cell); for (let dr = -3; dr <= 3; dr++) for (let dc = -1; dc <= 1; dc++) w.nut[(r0 + dr) * w.cols + c0 + dc] = 1;
+    for (let i = 0; i < 1350 && !o.dead; i++) w.step(); return { dx: o.cx - x0, dy: o.cy - y0, water: w.nutAt(o.cx, o.cy, w.nut), dead: o.dead }; };
+  const on = after(1), off = after(0);
+  assert.ok(!on.dead && !off.dead && Math.abs(on.dx) > 6 && Math.abs(off.dx - on.dx) < 0.5, 'the tide carried the body, the same way under both rules: ' + on.dx + ' ' + off.dx + ' (down by ' + on.dy + ')');
+  assert.ok(on.water > 0.6, 'with the rule it is still in the rich water: ' + on.water); assert.ok(off.water < 0.4, 'without it, it has left the patch: ' + off.water);
+  // 3. saved and reloaded it goes on as it was going; it can be switched in a running world
+  { const w = new A.engine.World({ seed: 3, advect: 1, still: 25, scent: 1 }); w.seedWith(G.primordial(3)); for (let i = 0; i < 400; i++) w.step(); const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))); assert.strictEqual(c.advect, 1);
+    for (let i = 0; i < 300; i++) { w.step(); c.step(); } assert.deepStrictEqual(Array.from(c.nut), Array.from(w.nut)); assert.deepStrictEqual(c.bodies.map(o => [o.id, o.cx, o.E]), w.bodies.map(o => [o.id, o.cx, o.E]));
+    w.enable({ advect: 0 }); assert.strictEqual(w.advect, 0); w.enable({ advect: 1 }); assert.strictEqual(w.advect, 1); for (let i = 0; i < 30; i++) w.step(); }
+});
+
+test('nervePrice: all that a nerve costs (tissue, connections, signals) times one number; nothing else changes; off by default and then nothing differs', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, C = A.organs.C, dt = 1 / 30;
+  const g = G.create({ parts: [G.part({ len: 1.2, r0: 0.5, r1: 0.45, cilia: 0.5, beat: -1, nerve: 0.5, gut: 0.5, mouth: 0.3, nC: 3, sT: 2, mCil: 1, nLife: 0.5 })], links: [] });
+  assert.strictEqual(A.engine.DEFAULTS.nervePrice, 0); { const r = A.rules.catalog.find(q => q.key === 'nervePrice'); assert.ok(r && r.default === 0 && r.on === 0.1, 'offered by the pages at a tenth, off unless chosen'); }
+  // the books of one body
+  for (const stage of [0.3, 1]) for (const grow of [0, 1]) { const plan = develop(g, { stage }), p0 = A.organs.profile(plan, grow), p1 = A.organs.profile(plan, grow, 0.1);
+    assert.deepStrictEqual(A.organs.profile(plan, grow, 0), p0, 'price 0 = the listed prices'); assert.deepStrictEqual(A.organs.profile(plan, grow, 1), p0);
+    const wires = grow ? p0.wireCost : p0.wiring * C.synapse, nerves = wires + p0.Vnerve * C.upkeep.nerve; assert.ok(nerves > 0.0005 && (stage < 1 || grow || nerves > 0.004), 'the body has nerves to pay for: ' + nerves);
+    assert.ok(Math.abs((p0.basal - p1.basal) - 0.9 * nerves) < 1e-12, 'upkeep falls by nine tenths of what the nerves cost: ' + (p0.basal - p1.basal) + ' against ' + 0.9 * nerves);
+    if (grow) assert.ok(Math.abs(p1.wireCost - 0.1 * p0.wireCost) < 1e-15);
+    for (const k of ['V', 'Emax', 'buildCost', 'gutCap', 'wiring', 'Vnerve', 'cilia']) assert.strictEqual(p1[k], p0[k], k + ' is not a price'); }
+  // in a world: signals and the upkeep given back for withered connections follow the same price; it can be switched while the world runs
+  const charged = (o) => { const w = new A.engine.World(Object.assign({ seed: 5, founders: 0, cap: 0, contact: 1, rewire: 1, audit: 1 }, o)), b = w.spawn(g, 60, 40, 1, null); b.E = b.prof.Emax; let nerve = 0, wire = 0, n = 0;
+    for (let i = 0; i < 900 && !b.dead; i++) { const b0 = w.ledger.basal, n0 = w.ledger.nerve, pr = b.prof, f = w.nervePrice > 0 ? w.nervePrice : 1; w.step(); if (i >= 600) { nerve += (w.ledger.nerve - n0) / dt; wire += (w.ledger.basal - b0) / dt - (pr.basal - pr.wiring * C.synapse * f); n++; } }
+    return { w, b, nerve: nerve / n, wire: wire / n, use: b.b.nerveUse }; };
+  const full = charged({}), tenth = charged({ nervePrice: 0.1 });
+  assert.ok(full.nerve > 1e-4 && full.wire > 1e-4, 'the body signals and pays for its connections: ' + full.nerve + ' ' + full.wire);
+  assert.ok(Math.abs(tenth.use - full.use) < 1e-9 * full.use, 'the circuit itself does the same at both prices'); // (the body's store is full in both worlds for these 30 s, so nothing else differs yet)
+  assert.ok(Math.abs(tenth.nerve / full.nerve - 0.1) < 1e-6, 'signals at a tenth: ' + tenth.nerve / full.nerve); assert.ok(Math.abs(tenth.wire / full.wire - 0.1) < 1e-6, 'connections, less what has withered, at a tenth: ' + tenth.wire / full.wire);
+  { const w = full.w, b = full.b, was = b.prof.basal; w.enable({ nervePrice: 0.1 }); assert.strictEqual(w.nervePrice, 0.1); assert.ok(b.prof.basal < was); assert.strictEqual(b.prof.basal, tenth.b.prof.basal); w.enable({ nervePrice: 0 }); assert.strictEqual(b.prof.basal, was); }
+  // saved and reloaded it goes on as it was going
+  { const w = new A.engine.World({ seed: 3, nervePrice: 0.1, nerve2: 1, rewire: 1, wireGrow: 1 }); w.seedWith(G.primordial(3)); for (let i = 0; i < 400; i++) w.step(); const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))); assert.strictEqual(c.nervePrice, 0.1);
+    for (let i = 0; i < 300; i++) { w.step(); c.step(); } assert.deepStrictEqual(c.bodies.map(o => [o.id, o.cx, o.E, o.prof.basal]), w.bodies.map(o => [o.id, o.cx, o.E, o.prof.basal])); }
+});
