@@ -13,6 +13,16 @@
   $('wireGrow').checked = true;
   const readRules = () => A.rules.normalize(Object.fromEntries(A.rules.catalog.map(r=>[r.key,$(r.key).checked?r.on:0])));
   const zc = $('zoom'), zx = zc.getContext('2d'), zoomR = new A.render.Renderer(), thumbR = new A.render.Renderer(), bodyR = new A.render.Renderer();
+  // The pictures are computed for the pixels the screen really has. Before, the world was always drawn 1280 x 800 and the browser squeezed or stretched that into its place on the
+  // page: never pixel for pixel, and soft on a dense screen or at a browser zoom. Everything is still laid out on 1280 x 800 (W x H) and on 420 x 300 for the observed body, and drawn
+  // through one scale each (RES, ZRES), so sizes on the screen stay as they were; the canvases get as many pixels as they are shown with, and each body's picture is computed at that
+  // scale. If drawing turns out slow at a high scale, the limit on the scale (2) is lowered and stays lowered. ?res=<number> sets the limit by hand and keeps it (?res=1: never more
+  // pixels than before).
+  const resAsked = Number(new URLSearchParams(location.search).get('res')) || 0, ZW = zc.width, ZH = zc.height; let RES = 1, ZRES = 1, resDirty = true, resCap = Math.max(0.5, Math.min(3, resAsked || 2));
+  function resFit() { resDirty = false; const dpr = window.devicePixelRatio || 1;
+    for (const [c, w0, h0, set] of [[cv, W, H, k => { RES = k; }], [zc, ZW, ZH, k => { ZRES = k; }]]) { const r = c.getBoundingClientRect(), k = Math.max(0.5, Math.min(resCap, r.width > 0 ? r.width * dpr / w0 : 1)), bw = Math.round(w0 * k), bh = Math.round(h0 * k);
+      if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; } set(bw / w0); } }
+  window.addEventListener('resize', () => { resDirty = true; }); if (window.ResizeObserver) { const ro = new ResizeObserver(() => { resDirty = true; }); ro.observe(cv); ro.observe(zc); }
   let gpuOn = new URLSearchParams(location.search).get('gfx') !== 'cpu';
   const q = new URLSearchParams(location.search), KEY = 'alife2_world_v1';
   let grainSprites = null;
@@ -206,16 +216,16 @@
   // a body drawn from a genome alone (an ancestor, or a body plan in the atlas)
   function thumb(canvas, g, R) {
     const p = A.development.develop(g, { maxSegs: w.maxSegs }), d = A.development.describe(p), c = canvas.getContext('2d');
-    const sc = Math.min((canvas.width - 10) / (d.length + 0.6), (canvas.height - 10) / (d.width + 0.6), 160);
-    c.fillStyle = '#07121d'; c.fillRect(0, 0, canvas.width, canvas.height);
-    (R || thumbR).draw(c, p.segs, { cx: (d.bbox[0] + d.bbox[2]) / 2, cy: (d.bbox[1] + d.bbox[3]) / 2, scale: sc, w: canvas.width, h: canvas.height }, { gpu: gpuOn, quality: 3, hue: g.hue, glow: false });
+    const small = canvas.width <= 200, sc = Math.min((canvas.width - 10) / (d.length + 0.6), (canvas.height - 10) / (d.width + 0.6), 160 * canvas.width / (small ? 96 : ZW)); // (a tiny body is not blown up to fill the frame: at most as large on the screen as it was drawn before)
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#07121d'; c.fillRect(0, 0, canvas.width, canvas.height); // (laid out in the canvas's own pixels, whatever scale it was last drawn through)
+    (R || thumbR).draw(c, p.segs, { cx: (d.bbox[0] + d.bbox[2]) / 2, cy: (d.bbox[1] + d.bbox[3]) / 2, scale: sc, w: canvas.width, h: canvas.height }, { gpu: gpuOn, quality: small ? 2 : Math.max(1, Math.min(3, 1300 / canvas.width)), hue: g.hue, glow: false });
   }
   // A genome's small picture is drawn once and kept: the panels are rebuilt every second with up to 40 of them, and drawing each one anew
   // (growing the body from its genome, then a picture of it) took a third of the time of a slow frame.
   let thumbs = new WeakMap(), thumbEpoch = 0;
   function card(parent, g, caption, onclick, on) {
     const f = document.createElement('figure'), c = document.createElement('canvas'), t = document.createElement('figcaption');
-    c.width = 96; c.height = 72; if (A.gpu && A.gpu.epoch !== thumbEpoch) { thumbEpoch = A.gpu.epoch; thumbs = new WeakMap(); } /* (pictures kept from before a lost graphics context may be empty) */ let pic = thumbs.get(g); if (!pic) { pic = document.createElement('canvas'); pic.width = 96; pic.height = 72; thumb(pic, g); thumbs.set(g, pic); } c.getContext('2d').drawImage(pic, 0, 0); t.textContent = caption; f.append(c, t); f.onclick = onclick; if (on) f.classList.add('on'); parent.append(f);
+    c.width = 192; c.height = 144; if (A.gpu && A.gpu.epoch !== thumbEpoch) { thumbEpoch = A.gpu.epoch; thumbs = new WeakMap(); } /* (pictures kept from before a lost graphics context may be empty) */ let pic = thumbs.get(g); if (!pic) { pic = document.createElement('canvas'); pic.width = 192; pic.height = 144; thumb(pic, g); thumbs.set(g, pic); } c.getContext('2d').drawImage(pic, 0, 0); t.textContent = caption; f.append(c, t); f.onclick = onclick; if (on) f.classList.add('on'); parent.append(f);
   }
   const kindText = k => { const [s, m, e, v, c] = k.split('/'); return s + '体節 口' + m + (e === '1' ? ' 眼' : '') + (v === '1' ? ' 関節' : '') + (c === '1' ? ' 繊毛' : ''); };
   // Faults of the arithmetic, as the top of the statistics shows them. What this version of the program did is to be reported (the record alone is enough: the
@@ -284,6 +294,7 @@
   function select(o, keepRule, observer) { if (!observer && !keepRule) A.observerUI.clearTrack(); sel = o; shown = null; follow = follow && !!o; lastPanels = 0; if (!keepRule) { rule = null; ruleName = ''; notice = ''; } }
 
   function draw() {
+    if (resDirty) resFit(); ctx.setTransform(RES, 0, 0, RES, 0, 0);
     if (follow && sel && !sel.dead) { view.cx += (sel.cx - view.cx) * 0.15; view.cy += (sel.cy - view.cy) * 0.15; }
     view.cx = ((view.cx % w.W) + w.W) % w.W;
     const wrapX = x => { let d = x - view.cx; if (d > w.W / 2) d -= w.W; else if (d < -w.W / 2) d += w.W; return d; };
@@ -352,20 +363,20 @@
         // shown again for a few frames, moved and turned with the body, and only drawn afresh every spriteEvery-th frame: the look stays, the work is divided.
         const root = b.segs[0], ang = Math.atan2(root.dy, root.dx);
         if (spriteEvery <= 1 || o === sel) {
-          const size = Math.ceil(Math.max(px, py) + 18), ss = Math.max(1, Math.min(4, Math.floor(440 / size)));
+          const size = Math.ceil(Math.max(px, py) + 18), ss = Math.min(Math.max(RES, Math.min(4, Math.floor(440 / size))), Math.max(1, 1500 / size)); // (as fine as the screen shows it; a small body finer still, drawn large and scaled down)
           ctx.save(); ctx.translate(Math.round(mx - size / 2), Math.round(my - size / 2));
           bodyR.draw(ctx, b.segs, { cx: mxw, cy: (y0 + y1) / 2, scale: sc, w: size, h: size }, { gpu: gpuOn, quality: gpuOn ? ss : Math.min(2, ss), hue: o.g.hue, glow: sc > 18, shadow: w.isGround(o.cx, o.cy), time: b.t, clock: w.t, gut: o.G / Math.max(1e-6, o.prof.gutCap), speed: o._v || 0, fill: o.E / o.prof.Emax, egg: o.eggCost > 0 ? o.egg / o.eggCost : 0, drive: b.cmd.drive, bristles: sc > 20, internals: sc > 6, pads: w.isGround(o.cx, o.cy) });
           ctx.restore();
         } else {
           let ax = 0, ay = 0, rad = 0; for (const s of b.segs) { ax += s.ax + s.bx; ay += s.ay + s.by; } ax /= 2 * b.segs.length; ay /= 2 * b.segs.length; // (a point that stays put in the body, and how far the body reaches from it)
           for (const s of b.segs) { const r = Math.max(s.r0, s.r1); rad = Math.max(rad, Math.hypot(s.ax - ax, s.ay - ay) + r, Math.hypot(s.bx - ax, s.by - ay) + r); }
-          const size = Math.ceil(2 * rad * sc + 18), ss = Math.max(1, Math.min(4, Math.floor(440 / size))), epoch = A.gpu ? A.gpu.epoch : 0; let sp = sprites.get(o);
-          if (!sp || sp.size !== size || sp.sc !== sc || sp.n !== b.segs.length || sp.epoch !== epoch || frameNo >= sp.next) {
-            const first = !sp || sp.size !== size; if (first) { sp = { c: document.createElement('canvas'), size }; sp.c.width = sp.c.height = size; sprites.set(o, sp); } const c2 = sp.c.getContext('2d'); c2.clearRect(0, 0, size, size);
+          const size = Math.ceil(2 * rad * sc + 18), ss = Math.min(Math.max(RES, Math.min(4, Math.floor(440 / size))), Math.max(1, 1500 / size)), epoch = A.gpu ? A.gpu.epoch : 0, kp = Math.min(RES, Math.max(1, 1500 / size)), pxs = Math.ceil(size * kp); let sp = sprites.get(o);
+          if (!sp || sp.size !== size || sp.pxs !== pxs || sp.sc !== sc || sp.n !== b.segs.length || sp.epoch !== epoch || frameNo >= sp.next) {
+            const first = !sp || sp.size !== size || sp.pxs !== pxs; if (first) { sp = { c: document.createElement('canvas'), size, pxs }; sp.c.width = sp.c.height = pxs; sprites.set(o, sp); } const c2 = sp.c.getContext('2d'); c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, pxs, pxs); c2.setTransform(pxs / size, 0, 0, pxs / size, 0, 0); /* (the kept picture has the screen's pixels too) */
             bodyR.draw(c2, b.segs, { cx: ax, cy: ay, scale: sc, w: size, h: size }, { gpu: gpuOn, quality: gpuOn ? ss : Math.min(2, ss), hue: o.g.hue, glow: sc > 18, shadow: w.isGround(o.cx, o.cy), time: b.t, clock: w.t, gut: o.G / Math.max(1e-6, o.prof.gutCap), speed: o._v || 0, fill: o.E / o.prof.Emax, egg: o.eggCost > 0 ? o.egg / o.eggCost : 0, drive: b.cmd.drive, bristles: sc > 20, internals: sc > 6, pads: w.isGround(o.cx, o.cy) });
             sp.sc = sc; sp.n = b.segs.length; sp.epoch = epoch; sp.ang = ang; sp.next = frameNo + (first ? 1 + o.id % spriteEvery : spriteEvery); // (bodies take their turns: not all in one frame)
           }
-          ctx.save(); ctx.translate(mx + (ax - mxw) * sc, Y(ay)); ctx.rotate(ang - sp.ang); ctx.drawImage(sp.c, -size / 2, -size / 2); ctx.restore();
+          ctx.save(); ctx.translate(mx + (ax - mxw) * sc, Y(ay)); ctx.rotate(ang - sp.ang); ctx.drawImage(sp.c, -size / 2, -size / 2, size, size); ctx.restore();
         }
       }
       if (o === sel) { ctx.strokeStyle = '#eafff4'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(mx, my, Math.max(px, py) / 2 + 8, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); }
@@ -374,6 +385,7 @@
       const ms = performance.now() - tBodies; drawMs += (ms - drawMs) * 0.3;
       // first the pictures are reused for more frames; only if drawing is then still very slow (and the box "never as strokes" is not ticked) are small bodies drawn as strokes
       const strokes = !($('keepDetail') && $('keepDetail').checked); if (!strokes) detailMin = 9;
+      if (ms > 120 && spriteEvery >= SPRITE_MAX && resCap > 1 && RES > 1 && !resAsked) { resCap = Math.max(1, resCap - 0.5); resDirty = true; } // (pictures already reused as long as they can be, and still slow: fewer pixels)
       if (ms > 40) { if (spriteEvery < SPRITE_MAX) spriteEvery = Math.min(SPRITE_MAX, spriteEvery + (ms > 120 ? 3 : 1)); else if (strokes && ms > 250) detailMin = Math.min(DETAIL_MAX, detailMin * Math.min(4, Math.max(1.25, ms / 250))); /* (strokes are the last resort: only when drawing the bodies still takes a quarter of a second with the pictures reused as long as they can be) */ quickRun = 0; detailHold = tBodies + 4000; }
       else if (drawMs < 15 && (detailMin > 9 || spriteEvery > 1) && tBodies > detailHold) { if (++quickRun >= 10) { if (detailMin > 9) detailMin = Math.max(9, detailMin * 0.8); else spriteEvery--; quickRun = 0; } } else quickRun = 0; }
     if (w.regions) { // region names along the top, and the borders between regions
@@ -401,9 +413,9 @@
         + '\n体制 ' + kindText(shown.kind) + ' / 成体の体積 ' + shown.V.toFixed(2) + ' / 子 ' + shown.kids + ' / 変異 ' + shown.g.mutations + ' 回'
         + (shown.life ? '\n生涯：口から ' + shown.life.eaten.toFixed(2) + '・体表から ' + shown.life.absorbed.toFixed(2) + ' / 自力移動 ' + shown.life.path.toFixed(1) + ' u' : '');
     } else if (sel && !sel.dead) {
-      const d = A.development.describe(sel.plan), sc = Math.min((zc.width - 30) / (d.length + 1), (zc.height - 30) / (d.width + 1), 120), cm = A.physics.com(sel.b);
-      zx.fillStyle = '#07121d'; zx.fillRect(0, 0, zc.width, zc.height);
-      zoomR.draw(zx, sel.b.segs, { cx: cm[0], cy: cm[1], scale: sc, w: zc.width, h: zc.height }, { hue: sel.g.hue, glow: false, time: sel.b.t, clock: w.t, gut: sel.G / Math.max(1e-6, sel.prof.gutCap), speed: sel._v || 0, fill: sel.E / sel.prof.Emax, egg: sel.eggCost > 0 ? sel.egg / sel.eggCost : 0, drive: sel.b.cmd.drive });
+      const d = A.development.describe(sel.plan), sc = Math.min((ZW - 30) / (d.length + 1), (ZH - 30) / (d.width + 1), 120), cm = A.physics.com(sel.b);
+      zx.setTransform(ZRES, 0, 0, ZRES, 0, 0); zx.fillStyle = '#07121d'; zx.fillRect(0, 0, ZW, ZH);
+      zoomR.draw(zx, sel.b.segs, { cx: cm[0], cy: cm[1], scale: sc, w: ZW, h: ZH }, { gpu: gpuOn, quality: gpuOn ? Math.min(3, Math.max(1, ZRES)) : Math.min(2, Math.max(1, ZRES)), hue: sel.g.hue, glow: false, time: sel.b.t, clock: w.t, gut: sel.G / Math.max(1e-6, sel.prof.gutCap), speed: sel._v || 0, fill: sel.E / sel.prof.Emax, egg: sel.eggCost > 0 ? sel.egg / sel.eggCost : 0, drive: sel.b.cmd.drive });
       const p = sel.prof, inc = sel.eaten + sel.absorbed;
       $('info').textContent = (notice ? notice + '\n' : '') + (ruleName ? '［' + ruleName + 'を自動で観察中］ ' : '') + '#' + sel.id + ' / 由来 ' + ({ 'artificial-introduced': '人工投入', evolved: 'evolved（自然進化）', primordial: 'primordial（始祖）', 'evolved-from-artificial': 'evolved-from-artificial（人工個体の子孫）' }[sel.g.origin] || sel.g.origin + '（人工）') + ' / 系統 ' + sel.line + (sel.p2 ? '（2 つの遺伝子から：産んだ親 #' + sel.parent + '、もう一方 #' + sel.p2 + '）' : '') + (sel.introduction ? ' / 人為投入系統 ' + sel.introduction.seed + ':' + sel.introduction.root + '（' + sel.introduction.t.toFixed(1) + ' 秒）' : '') + ' / 世代 ' + sel.gen + ' / 変異 ' + sel.g.mutations + ' 回\n齢 ' + sel.age.toFixed(0) + ' / ' + sel.life.toFixed(0) + ' 秒 / 成熟段階 ' + sel.stage.toFixed(2) + ' / 子 ' + sel.kids + ' / 出生時の大きさ ' + sel.g.birth.toFixed(2)
         + '\n体節 ' + sel.b.segs.length + '（成体 ' + sel.full.segs + '）/ 体積 ' + p.V.toFixed(2) + ' / 口 ' + p.mouths.length + ' / 部品 ' + sel.g.parts.length + ' 種・規則 ' + sel.g.links.length + ' 本'

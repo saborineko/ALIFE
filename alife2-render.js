@@ -50,7 +50,7 @@
       return order;
     }
     // body: the matter itself. rim: its wall, lit. glow: the light the wall scatters into the water. arm: armour. deep: the shaded side.
-    colors(hue) { return { body: hsl(hue, 0.60, 0.56), rim: hsl(hue + 14, 0.72, 0.82), arm: hsl(hue - 25, 0.26, 0.52), deep: hsl(hue + 200, 0.5, 0.3), glow: hsl(hue + 6, 0.85, 0.62) }; }
+    colors(hue) { return { body: hsl(hue, 0.36, 0.60), rim: hsl(hue + 25, 0.42, 0.90), arm: hsl(hue - 25, 0.22, 0.55), deep: hsl(hue + 200, 0.5, 0.3), glow: hsl(hue + 25, 0.42, 0.90) }; }
 
     // segs: world-space segments (plan.segs or body.segs). view: {cx, cy, scale, w, h}.
     // Returns the RGBA field; the bounding box drawn is left in this.box.
@@ -149,11 +149,11 @@
       ctx.save();
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       if (opt.shadow) { ctx.save(); ctx.globalAlpha = 0.45; ctx.filter = 'brightness(0) blur(' + Math.max(2, sc * 0.35) + 'px)'; blit(sc * 0.35, sc * 0.5); ctx.restore(); }
-      if (opt.glow !== false && this.used !== 'gpu') { /* (on the GPU the light around the body is part of its picture) */ ctx.save(); ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(' + Math.max(3, sc * 0.5) + 'px)'; blit(0, 0); ctx.restore(); }
+      if (opt.glow !== false) { ctx.save(); ctx.globalAlpha = 0.20; ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(' + Math.max(3, sc * 0.5) + 'px)'; blit(0, 0); ctx.restore(); }
       // on the GPU the organs are part of the body picture; only the eyes are drawn here, under the skin
       if (organs) this.organs(ctx, segs, T, sc, this.used === 'gpu' ? Object.assign({}, opt, { eyesOnly: true }) : opt);
       blit(0, 0);
-      this.surface(ctx, segs, T, sc, this.used === 'gpu' ? Object.assign({}, opt, { fringe: true }) : opt);
+      this.surface(ctx, segs, T, sc, opt);
       ctx.restore();
     }
 
@@ -167,12 +167,12 @@
         const v = (s.r0 + s.r1) * s.len; vol += v; gut += v * s.p.gut; nerve += v * s.p.nerve; gonad += v * s.p.gonad; muscle += v * (s.parent >= 0 ? s.p.muscle : 0); }
       const wide = k => (k === 2 ? 1.2 : k / 2), line = l => { ctx.beginPath(); for (const s of l) { const xa = view.x + (s.ax - view.cx) * sc, ya = view.y + (s.ay - view.cy) * sc; ctx.moveTo(xa, ya); ctx.lineTo(xa + (s.bx - s.ax) * sc + 0.01, ya + (s.by - s.ay) * sc); } ctx.stroke(); };
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'hsla(' + (hue + 6) + ',85%,62%,.17)'; for (const k of B.used) { ctx.lineWidth = wide(k) + 3.2; line(B.lists[k]); }   // the light around it
-      ctx.strokeStyle = 'hsla(' + (hue + 14) + ',72%,80%,.86)'; for (const k of B.used) { ctx.lineWidth = wide(k); line(B.lists[k]); }        // its wall
-      ctx.strokeStyle = 'hsla(' + hue + ',42%,30%,.78)'; for (const k of B.used) { if (k >= 7) { ctx.lineWidth = wide(k) - 1.7; line(B.lists[k]); } } // a part wide enough to show it: the clear matter inside the wall
+      ctx.strokeStyle = 'hsla(' + (hue + 25) + ',42%,86%,.12)'; for (const k of B.used) { ctx.lineWidth = wide(k) + 2.6; line(B.lists[k]); }   // the faint light around it
+      ctx.strokeStyle = 'hsla(' + (hue + 25) + ',40%,86%,.72)'; for (const k of B.used) { ctx.lineWidth = wide(k); line(B.lists[k]); }        // its wall
+      ctx.strokeStyle = 'hsla(' + hue + ',30%,46%,.80)'; for (const k of B.used) { if (k >= 6) { ctx.lineWidth = wide(k) - 1.3; line(B.lists[k]); } } // a part wide enough to show it: the substance inside the wall
       const top = Math.max(gut, nerve, gonad, muscle), full = opt.gut == null ? 0.5 : opt.gut;
-      ctx.strokeStyle = vol > 0 && top / vol > 0.2 ? (top === gut ? (full > 0.15 ? 'rgba(255,176,66,.8)' : 'rgba(170,150,120,.75)') : top === nerve ? 'rgba(178,140,255,.8)' : top === gonad ? 'rgba(255,140,205,.8)' : 'rgba(255,104,110,.8)') : 'hsla(' + hue + ',55%,46%,.8)';
-      for (const k of B.used) { ctx.lineWidth = Math.max(0.6, wide(k) * 0.42); line(B.lists[k]); }                                             // what is inside
+      ctx.strokeStyle = vol > 0 && top / vol > 0.2 ? (top === gut ? (full > 0.15 ? 'rgba(250,176,84,.8)' : 'rgba(170,150,126,.7)') : top === nerve ? 'rgba(190,156,250,.75)' : top === gonad ? 'rgba(250,160,205,.75)' : 'rgba(245,120,120,.75)') : 'hsla(' + hue + ',36%,56%,.8)';
+      for (const k of B.used) { ctx.lineWidth = Math.max(0.6, Math.min(wide(k) * 0.42, wide(k) * 0.2 + 0.9)); line(B.lists[k]); }             // what is inside: a line along the middle, as the gut or the nerve cord is in the picture
       ctx.restore();
     }
 
@@ -229,7 +229,7 @@
         const p = s.p, [ax, ay] = T(s.ax, s.ay), [bx, by] = T(s.bx, s.by), ang = Math.atan2(by - ay, bx - ax), L = Math.hypot(bx - ax, by - ay);
         const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux, r0 = s.r0 * sc, r1 = s.r1 * sc;
         // cilia: rows of beating hairs. The wave runs at the rate, and in the direction, they actually beat.
-        if (p.cilia > 0.05 && L > 2 && r0 + r1 > 3 && !opt.fringe) {
+        if (p.cilia > 0.05 && L > 2 && r0 + r1 > 3) {
           const n = Math.min(60, Math.max(4, Math.round(L / 2.4 * (0.4 + p.cilia)))), beat = p.beat == null ? 1 : p.beat, ph = (opt.time || 0) * 14 * beat * (opt.drive == null ? 1 : opt.drive);
           ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(225,245,255,' + (0.25 + 0.4 * p.cilia) + ')'; ctx.beginPath();
           for (let k = 0; k < n; k++) for (const side of [-1, 1]) {
@@ -262,8 +262,8 @@
             ctx.fillStyle = 'rgba(14,6,8,' + Math.min(0.9, p.armor + p.skin - 0.3) + ')'; ctx.beginPath(); ctx.arc(x, y, er, 0, TAU); ctx.fill();
           }
         }
-        if (p.mouth > 0.1 && s.tip && r1 <= 1.5 && sc > 9) { // a mouth on a tip too fine to draw its opening: a warm point of light at the tip
-          const mr = 1.1 + 0.9 * p.mouth, g = ctx.createRadialGradient(bx, by, 0, bx, by, mr * 2.2); g.addColorStop(0, 'rgba(255,214,190,.9)'); g.addColorStop(0.45, 'rgba(255,150,120,.5)'); g.addColorStop(1, 'rgba(255,150,120,0)');
+        if (p.mouth > 0.1 && s.tip && r1 <= 1.5 && sc > 9) { // a mouth on a tip too fine to draw its opening: a small warm point at the tip
+          const mr = 0.9 + 0.7 * p.mouth, g = ctx.createRadialGradient(bx, by, 0, bx, by, mr * 2.2); g.addColorStop(0, 'rgba(255,214,190,.6)'); g.addColorStop(0.45, 'rgba(255,160,130,.28)'); g.addColorStop(1, 'rgba(255,160,130,0)');
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, mr * 2.2, 0, TAU); ctx.fill();
         }
         if (p.mouth > 0.1 && s.tip && r1 > 1.5) {
