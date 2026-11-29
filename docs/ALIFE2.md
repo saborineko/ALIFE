@@ -3021,7 +3021,7 @@ C. 記録は区別できるか（2 匹ずつ、60 秒、6 世界。1 回目は�
 
 **分かっていない点。** 私の環境に GPU は無い。実機の GPU での見え方（発色、細い線のにじみ方）と速さは確かめていない。
 
-前後の比較（同じ世界・同じ場所・同じ拡大率。左が v2.0.76、右が v2.0.77）：[全景](alife2/gfx/v2.0.77-before-after-1-world.jpg)、[拡大率 30](alife2/gfx/v2.0.77-before-after-2-bodies.jpg)、[拡大率 70](alife2/gfx/v2.0.77-before-after-3-close.jpg)。
+前後の比較（同じ世界・同じ場所・同じ拡大率。左が v2.0.76、右が v2.0.77）：[全景](alife2/gfx/v2.0.77-before-after-1-world.jpg)、[拡大率 30](alife2/gfx/v2.0.77-before-after-2-bodies.jpg)、[拡大率 70](alife2/gfx/v2.0.77-before-after-3-close.jpg)。 変わった点に番号を振った図：[何が変わったか](alife2/gfx/v2.0.77-what-changed.jpg)。
 
 ### 一晩まわすと固まらないか：ページが自分の運転を書き残す（v2.0.69）
 
