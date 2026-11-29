@@ -62,7 +62,7 @@ if (!(design in NAMES)) { console.error('unknown design: ' + design); process.ex
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
 let inherit = 0, everyone = 0, bare = 0, late = 0;
 if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else if (key === 'bare') bare = Number(v); else if (key === 'late') late = Number(v); else if (key === 'price' || key === 'nerves') continue; else if (['ventArea', 'ventRadius', 'ventLean', 'ventLife', 'nutrientDiffuse', 'nutrientRegrow'].includes(key)) w[key] = Number(v); /* (numbers of the world, set before its rules are switched) */ else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
-if (w.nest) { console.error('the idle side needs a world without the nest rule'); process.exit(1); }
+if (w.nest && !bare) { console.error('the idle side needs a world without the nest rule (with bare=1 there is no idle circuit, and the world may have it)'); process.exit(1); }
 if (late && !w.wireLate) { console.error('late=1 needs a world with the rule wireLate'); process.exit(1); }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);
 // what is usual in this world, so that the signal of the level designs swings about zero: the median over the bodies, now
