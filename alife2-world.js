@@ -345,10 +345,8 @@
         if (t.length > 2 && sc > 5) { ctx.lineWidth = Math.max(1, Math.min(px, py) * 0.25); for (let i = 1; i < t.length; i++) { let dx = t[i][0] - t[i - 1][0]; dx -= Math.round(dx / w.W) * w.W; const xa = X(t[i - 1][0]); /* second point is placed from the first, so a step never spans the seam */ ctx.strokeStyle = 'hsla(' + o.g.hue + ',60%,75%,' + 0.16 * i / t.length + ')'; ctx.beginPath(); ctx.moveTo(xa, Y(t[i - 1][1])); ctx.lineTo(xa + dx * sc, Y(t[i][1])); ctx.stroke(); } }
       }
       if (mx < -px || my < -py || mx > W + px || my > H + py) continue;
-      if (Math.max(px, py) < (o === sel ? 9 : detailMin)) { // far away (or, while drawing is slow, not large enough for a picture of its own): still a body with a shape and a heading, not a dot
-        ctx.lineCap = 'round';
-        // (a body far away keeps the pale lines it always had; a body that is near but drawn simply because drawing is slow gets the colours of its picture: skin outside, the warm inside as its core)
-        for (const [wd, col] of Math.max(px, py) < 9 ? [[2.6, 'hsla(' + o.g.hue + ',40%,80%,.16)'], [1.5, 'hsla(' + o.g.hue + ',35%,82%,.5)'], [0.8, 'hsla(' + (o.g.hue + 25) + ',45%,60%,.9)']] : [[2.3, 'hsla(' + (o.g.hue + 25) + ',45%,88%,.13)'], [1.7, 'hsla(' + o.g.hue + ',30%,60%,.55)'], [0.75, 'hsla(' + (o.g.hue + 200) + ',50%,42%,.8)']]) { ctx.strokeStyle = col; ctx.beginPath(); for (const s of b.segs) { ctx.lineWidth = Math.max(1.6, (s.r0 + s.r1) * sc * wd); const xa = mx + (s.ax - mxw) * sc; ctx.moveTo(xa, Y(s.ay)); ctx.lineTo(xa + (s.bx - s.ax) * sc + 0.01, Y(s.by)); } ctx.stroke(); }
+      if (Math.max(px, py) < (o === sel ? 9 : detailMin)) { // far away (or, while drawing is slow, not large enough for a picture of its own): still a body with its shape, its widths and its colours, not a dot
+        bodyR.mini(ctx, b.segs, { cx: mxw, cy: (y0 + y1) / 2, scale: sc, x: mx, y: my }, { hue: o.g.hue, gut: o.G / Math.max(1e-6, o.prof.gutCap) });
       } else {
         // each body gets its own small picture, drawn larger than shown when the body is small. While drawing is slow (spriteEvery > 1) a body's picture is kept and
         // shown again for a few frames, moved and turned with the body, and only drawn afresh every spriteEvery-th frame: the look stays, the work is divided.
@@ -356,7 +354,7 @@
         if (spriteEvery <= 1 || o === sel) {
           const size = Math.ceil(Math.max(px, py) + 18), ss = Math.max(1, Math.min(4, Math.floor(440 / size)));
           ctx.save(); ctx.translate(Math.round(mx - size / 2), Math.round(my - size / 2));
-          bodyR.draw(ctx, b.segs, { cx: mxw, cy: (y0 + y1) / 2, scale: sc, w: size, h: size }, { gpu: gpuOn, quality: gpuOn ? ss : Math.min(2, ss), hue: o.g.hue, glow: sc > 18, shadow: w.isGround(o.cx, o.cy), time: b.t, clock: w.t, gut: o.G / Math.max(1e-6, o.prof.gutCap), speed: o._v || 0, fill: o.E / o.prof.Emax, drive: b.cmd.drive, bristles: sc > 20, internals: sc > 6, pads: w.isGround(o.cx, o.cy) });
+          bodyR.draw(ctx, b.segs, { cx: mxw, cy: (y0 + y1) / 2, scale: sc, w: size, h: size }, { gpu: gpuOn, quality: gpuOn ? ss : Math.min(2, ss), hue: o.g.hue, glow: sc > 18, shadow: w.isGround(o.cx, o.cy), time: b.t, clock: w.t, gut: o.G / Math.max(1e-6, o.prof.gutCap), speed: o._v || 0, fill: o.E / o.prof.Emax, egg: o.eggCost > 0 ? o.egg / o.eggCost : 0, drive: b.cmd.drive, bristles: sc > 20, internals: sc > 6, pads: w.isGround(o.cx, o.cy) });
           ctx.restore();
         } else {
           let ax = 0, ay = 0, rad = 0; for (const s of b.segs) { ax += s.ax + s.bx; ay += s.ay + s.by; } ax /= 2 * b.segs.length; ay /= 2 * b.segs.length; // (a point that stays put in the body, and how far the body reaches from it)
@@ -364,7 +362,7 @@
           const size = Math.ceil(2 * rad * sc + 18), ss = Math.max(1, Math.min(4, Math.floor(440 / size))), epoch = A.gpu ? A.gpu.epoch : 0; let sp = sprites.get(o);
           if (!sp || sp.size !== size || sp.sc !== sc || sp.n !== b.segs.length || sp.epoch !== epoch || frameNo >= sp.next) {
             const first = !sp || sp.size !== size; if (first) { sp = { c: document.createElement('canvas'), size }; sp.c.width = sp.c.height = size; sprites.set(o, sp); } const c2 = sp.c.getContext('2d'); c2.clearRect(0, 0, size, size);
-            bodyR.draw(c2, b.segs, { cx: ax, cy: ay, scale: sc, w: size, h: size }, { gpu: gpuOn, quality: gpuOn ? ss : Math.min(2, ss), hue: o.g.hue, glow: sc > 18, shadow: w.isGround(o.cx, o.cy), time: b.t, clock: w.t, gut: o.G / Math.max(1e-6, o.prof.gutCap), speed: o._v || 0, fill: o.E / o.prof.Emax, drive: b.cmd.drive, bristles: sc > 20, internals: sc > 6, pads: w.isGround(o.cx, o.cy) });
+            bodyR.draw(c2, b.segs, { cx: ax, cy: ay, scale: sc, w: size, h: size }, { gpu: gpuOn, quality: gpuOn ? ss : Math.min(2, ss), hue: o.g.hue, glow: sc > 18, shadow: w.isGround(o.cx, o.cy), time: b.t, clock: w.t, gut: o.G / Math.max(1e-6, o.prof.gutCap), speed: o._v || 0, fill: o.E / o.prof.Emax, egg: o.eggCost > 0 ? o.egg / o.eggCost : 0, drive: b.cmd.drive, bristles: sc > 20, internals: sc > 6, pads: w.isGround(o.cx, o.cy) });
             sp.sc = sc; sp.n = b.segs.length; sp.epoch = epoch; sp.ang = ang; sp.next = frameNo + (first ? 1 + o.id % spriteEvery : spriteEvery); // (bodies take their turns: not all in one frame)
           }
           ctx.save(); ctx.translate(mx + (ax - mxw) * sc, Y(ay)); ctx.rotate(ang - sp.ang); ctx.drawImage(sp.c, -size / 2, -size / 2); ctx.restore();
@@ -405,7 +403,7 @@
     } else if (sel && !sel.dead) {
       const d = A.development.describe(sel.plan), sc = Math.min((zc.width - 30) / (d.length + 1), (zc.height - 30) / (d.width + 1), 120), cm = A.physics.com(sel.b);
       zx.fillStyle = '#07121d'; zx.fillRect(0, 0, zc.width, zc.height);
-      zoomR.draw(zx, sel.b.segs, { cx: cm[0], cy: cm[1], scale: sc, w: zc.width, h: zc.height }, { hue: sel.g.hue, glow: false, time: sel.b.t, clock: w.t, gut: sel.G / Math.max(1e-6, sel.prof.gutCap), speed: sel._v || 0, fill: sel.E / sel.prof.Emax, drive: sel.b.cmd.drive });
+      zoomR.draw(zx, sel.b.segs, { cx: cm[0], cy: cm[1], scale: sc, w: zc.width, h: zc.height }, { hue: sel.g.hue, glow: false, time: sel.b.t, clock: w.t, gut: sel.G / Math.max(1e-6, sel.prof.gutCap), speed: sel._v || 0, fill: sel.E / sel.prof.Emax, egg: sel.eggCost > 0 ? sel.egg / sel.eggCost : 0, drive: sel.b.cmd.drive });
       const p = sel.prof, inc = sel.eaten + sel.absorbed;
       $('info').textContent = (notice ? notice + '\n' : '') + (ruleName ? '［' + ruleName + 'を自動で観察中］ ' : '') + '#' + sel.id + ' / 由来 ' + ({ 'artificial-introduced': '人工投入', evolved: 'evolved（自然進化）', primordial: 'primordial（始祖）', 'evolved-from-artificial': 'evolved-from-artificial（人工個体の子孫）' }[sel.g.origin] || sel.g.origin + '（人工）') + ' / 系統 ' + sel.line + (sel.p2 ? '（2 つの遺伝子から：産んだ親 #' + sel.parent + '、もう一方 #' + sel.p2 + '）' : '') + (sel.introduction ? ' / 人為投入系統 ' + sel.introduction.seed + ':' + sel.introduction.root + '（' + sel.introduction.t.toFixed(1) + ' 秒）' : '') + ' / 世代 ' + sel.gen + ' / 変異 ' + sel.g.mutations + ' 回\n齢 ' + sel.age.toFixed(0) + ' / ' + sel.life.toFixed(0) + ' 秒 / 成熟段階 ' + sel.stage.toFixed(2) + ' / 子 ' + sel.kids + ' / 出生時の大きさ ' + sel.g.birth.toFixed(2)
         + '\n体節 ' + sel.b.segs.length + '（成体 ' + sel.full.segs + '）/ 体積 ' + p.V.toFixed(2) + ' / 口 ' + p.mouths.length + ' / 部品 ' + sel.g.parts.length + ' 種・規則 ' + sel.g.links.length + ' 本'

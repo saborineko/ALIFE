@@ -34,11 +34,14 @@
     layout(segs, view, q) {
       const w = Math.max(8, Math.round(view.w * q)), h = Math.max(8, Math.round(view.h * q)), sc = view.scale * q;
       // a segment that has lost tissue (hp < 1) is drawn thinner and flatter. The physics keeps its outline; this only shows the loss
-      const ps = segs.map(s => { const hp = s.hp == null ? 1 : s.hp, kr = s.gone ? 0 : 0.55 + 0.45 * hp, kz = s.gone ? 0 : 0.3 + 0.7 * hp; /* (a segment that has been cut off is not there) */ return {
+      // A part thinner than the screen can show is drawn at the thinnest it can show (a little over a pixel across), so that a fine limb is a clean thread and not a row of dots.
+      // joint: 1 = this segment begins at a joint (it has a parent), 2 = another segment of its own chain goes on from its far end, 3 = both. cilia: how ciliated, signed by the way they beat.
+      const thin = 0.55 * q, ps = segs.map(s => { const hp = s.hp == null ? 1 : s.hp, kr = s.gone ? 0 : 0.55 + 0.45 * hp, kz = s.gone ? 0 : 0.3 + 0.7 * hp; /* (a segment that has been cut off is not there) */ let on = 0; if (s.kids) for (const k of s.kids) { const c = segs[k]; if (c && !c.gone && c.chainRoot === s.chainRoot) on = 2; } return {
         ax: (s.ax - view.cx) * sc + w / 2, ay: (s.ay - view.cy) * sc + h / 2, bx: (s.bx - view.cx) * sc + w / 2, by: (s.by - view.cy) * sc + h / 2,
-        r0: Math.max(0.35, s.r0 * sc * kr), r1: Math.max(0.35, s.r1 * sc * kr), z0: Math.max(0.35, s.z0 * sc * kz), z1: Math.max(0.35, s.z1 * sc * kz), armor: s.p.armor, skin: s.p.skin, group: s.group,
+        r0: s.gone ? 0.35 : Math.max(thin, s.r0 * sc * kr), r1: s.gone ? 0.35 : Math.max(thin, s.r1 * sc * kr), z0: Math.max(0.35, s.z0 * sc * kz), z1: Math.max(0.35, s.z1 * sc * kz), armor: s.p.armor, skin: s.p.skin, group: s.group,
         gut: s.p.gut, muscle: s.parent >= 0 ? s.p.muscle : 0, nerve: s.p.nerve, gonad: s.p.gonad, store: s.p.store, act: s.act || 0,
-        soft: Math.max(0, Math.min(1, 1 - 0.7 * s.p.stiff - 1.2 * s.p.armor - 0.3 * s.p.skin))
+        soft: Math.max(0, Math.min(1, 1 - 0.7 * s.p.stiff - 1.2 * s.p.armor - 0.3 * s.p.skin)),
+        joint: (s.parent >= 0 ? 1 : 0) + on, cilia: (s.p.cilia || 0) * (s.p.beat == null ? 1 : s.p.beat)
       }; });
       const groups = new Map();
       for (const p of ps) { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group).push(p); }
@@ -46,7 +49,8 @@
       for (const grp of order) { let run = grp[0].group * 37.3; for (const p of grp) { p.u0 = run; run += Math.hypot(p.bx - p.ax, p.by - p.ay); } }
       return order;
     }
-    colors(hue) { return { body: hsl(hue, 0.30, 0.60), rim: hsl(hue + 25, 0.45, 0.88), arm: hsl(hue - 25, 0.22, 0.55), deep: hsl(hue + 200, 0.5, 0.3) }; }
+    // body: the matter itself. rim: its wall, lit. glow: the light the wall scatters into the water. arm: armour. deep: the shaded side.
+    colors(hue) { return { body: hsl(hue, 0.60, 0.56), rim: hsl(hue + 14, 0.72, 0.82), arm: hsl(hue - 25, 0.26, 0.52), deep: hsl(hue + 200, 0.5, 0.3), glow: hsl(hue + 6, 0.85, 0.62) }; }
 
     // segs: world-space segments (plan.segs or body.segs). view: {cx, cy, scale, w, h}.
     // Returns the RGBA field; the bounding box drawn is left in this.box.
@@ -120,9 +124,9 @@
         const cut = small * Math.exp(-(e - 0.9) * (e - 0.9) * 0.9), gap = small * Math.exp(-(e - 3.2) * (e - 3.2) * 0.35);
         const lit = (0.22 + 0.60 * diff) * tex, bl = 0.20 * back, speck = fine > 0.86 ? (fine - 0.86) * 3 * thick : 0;
         let r = body[0] + (arm[0] - body[0]) * a, g = body[1] + (arm[1] - body[1]) * a, b = body[2] + (arm[2] - body[2]) * a;
-        const edge = rim * 0.6 * small + cut * 0.4 + speck;
+        const edge = rim * 0.6 * small + cut * 0.6 + speck;
         r = r * lit + deep[0] * bl + rimC[0] * edge + sp; g = g * lit + deep[1] * bl + rimC[1] * edge + sp; b = b * lit + deep[2] * bl + rimC[2] * edge + sp;
-        let al = (0.05 + 0.34 * k + 0.40 * a) * (0.35 + 0.65 * thick) * (0.65 + 0.7 * gr) * (1 - 0.45 * gap) + rim * (0.2 + 0.35 * small) + cut * 0.42 + sp * small + speck * 0.6 + (1 - small) * 0.22 * thick; al = (al > 0.96 ? 0.96 : al) * cov;
+        let al = (0.04 + 0.28 * k + 0.46 * a) * (0.35 + 0.65 * thick) * (0.65 + 0.7 * gr) * (1 - 0.45 * gap) + rim * (0.2 + 0.35 * small) + cut * 0.55 + sp * small + speck * 0.6 + (1 - small) * 0.30 * thick; al = (al > 0.96 ? 0.96 : al) * cov;
         const j = i * 4; d[j] = r * 255; d[j + 1] = g * 255; d[j + 2] = b * 255; d[j + 3] = al * 255;
       }
       return this.img;
@@ -137,7 +141,7 @@
         const g = this.gpuSkin = A.gpu.shared();
         if (g.ok && segs.length <= A.gpu.MAXS) { skin = g.render(this.layout(segs, view, q), Math.max(8, Math.round(view.w * q)), Math.max(8, Math.round(view.h * q)), this.colors(opt.hue == null ? 170 : opt.hue), organs, q, opt.gut, opt.clock == null ? opt.time : opt.clock,
           // ripple grows with real speed through the water; fullness swells or shrinks the wall a little
-          0.06 + 0.12 * Math.min(1, opt.speed || 0), opt.fill == null ? 0 : (opt.fill - 0.5) * 0.14); if (skin) { this.used = 'gpu'; src = g.region; } }
+          0.06 + 0.12 * Math.min(1, opt.speed || 0), opt.fill == null ? 0 : (opt.fill - 0.5) * 0.14, { egg: opt.egg, fill: opt.fill, beat: opt.drive, unit: view.scale * q }); if (skin) { this.used = 'gpu'; src = g.region; } }
       }
       if (!skin) { const img = this.field(segs, view, opt); this.canvas.getContext('2d').putImageData(img, 0, 0); skin = this.canvas; src = [0, 0, this.w, this.h]; }
       const blit = (dx, dy) => ctx.drawImage(skin, src[0], src[1], src[2], src[3], dx, dy, view.w, view.h);
@@ -145,11 +149,30 @@
       ctx.save();
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       if (opt.shadow) { ctx.save(); ctx.globalAlpha = 0.45; ctx.filter = 'brightness(0) blur(' + Math.max(2, sc * 0.35) + 'px)'; blit(sc * 0.35, sc * 0.5); ctx.restore(); }
-      if (opt.glow !== false) { ctx.save(); ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(' + Math.max(3, sc * 0.5) + 'px)'; blit(0, 0); ctx.restore(); }
+      if (opt.glow !== false && this.used !== 'gpu') { /* (on the GPU the light around the body is part of its picture) */ ctx.save(); ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(' + Math.max(3, sc * 0.5) + 'px)'; blit(0, 0); ctx.restore(); }
       // on the GPU the organs are part of the body picture; only the eyes are drawn here, under the skin
       if (organs) this.organs(ctx, segs, T, sc, this.used === 'gpu' ? Object.assign({}, opt, { eyesOnly: true }) : opt);
       blit(0, 0);
-      this.surface(ctx, segs, T, sc, opt);
+      this.surface(ctx, segs, T, sc, this.used === 'gpu' ? Object.assign({}, opt, { fringe: true }) : opt);
+      ctx.restore();
+    }
+
+    // A body too small on the screen for a picture of its own: the colours of its picture, every part as wide as it is, its inside as a line of what it is mostly made of.
+    // view: { cx, cy, scale, x, y } (the world point cx, cy is drawn at the screen point x, y). opt: { hue, gut (0..1) }.
+    mini(ctx, segs, view, opt) {
+      opt = opt || {}; const sc = view.scale, hue = opt.hue == null ? 170 : opt.hue; let vol = 0, gut = 0, nerve = 0, gonad = 0, muscle = 0;
+      // the parts are sorted by width in half-pixel steps, so a body is a few strokes and not one per part (the lists are kept and used again: this runs for every far body in every frame)
+      const B = this.bins || (this.bins = { lists: [], used: [] }); for (const k of B.used) B.lists[k].length = 0; B.used.length = 0;
+      for (const s of segs) { if (s.gone) continue; let k = Math.round((s.r0 + s.r1) * sc * 2); k = k < 3 ? 2 : k > 120 ? 120 : k; const l = B.lists[k] || (B.lists[k] = []); if (!l.length) B.used.push(k); l.push(s);
+        const v = (s.r0 + s.r1) * s.len; vol += v; gut += v * s.p.gut; nerve += v * s.p.nerve; gonad += v * s.p.gonad; muscle += v * (s.parent >= 0 ? s.p.muscle : 0); }
+      const wide = k => (k === 2 ? 1.2 : k / 2), line = l => { ctx.beginPath(); for (const s of l) { const xa = view.x + (s.ax - view.cx) * sc, ya = view.y + (s.ay - view.cy) * sc; ctx.moveTo(xa, ya); ctx.lineTo(xa + (s.bx - s.ax) * sc + 0.01, ya + (s.by - s.ay) * sc); } ctx.stroke(); };
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'hsla(' + (hue + 6) + ',85%,62%,.17)'; for (const k of B.used) { ctx.lineWidth = wide(k) + 3.2; line(B.lists[k]); }   // the light around it
+      ctx.strokeStyle = 'hsla(' + (hue + 14) + ',72%,80%,.86)'; for (const k of B.used) { ctx.lineWidth = wide(k); line(B.lists[k]); }        // its wall
+      ctx.strokeStyle = 'hsla(' + hue + ',42%,30%,.78)'; for (const k of B.used) { if (k >= 7) { ctx.lineWidth = wide(k) - 1.7; line(B.lists[k]); } } // a part wide enough to show it: the clear matter inside the wall
+      const top = Math.max(gut, nerve, gonad, muscle), full = opt.gut == null ? 0.5 : opt.gut;
+      ctx.strokeStyle = vol > 0 && top / vol > 0.2 ? (top === gut ? (full > 0.15 ? 'rgba(255,176,66,.8)' : 'rgba(170,150,120,.75)') : top === nerve ? 'rgba(178,140,255,.8)' : top === gonad ? 'rgba(255,140,205,.8)' : 'rgba(255,104,110,.8)') : 'hsla(' + hue + ',55%,46%,.8)';
+      for (const k of B.used) { ctx.lineWidth = Math.max(0.6, wide(k) * 0.42); line(B.lists[k]); }                                             // what is inside
       ctx.restore();
     }
 
@@ -180,11 +203,7 @@
         if (!eo && p.gonad > 0.1) for (let k = 0; k < 5; k++) { const u = 0.3 + 0.4 * hash(s.id * 53 + k * 11), v = (hash(s.id * 29 + k * 5) - 0.5) * 1.1; blob(ax + (bx - ax) * u + nx * v * rm, ay + (by - ay) * u + ny * v * rm, rm * 0.2 * p.gonad + 0.5, rm * 0.2 * p.gonad + 0.5, 0, COL.gonad, 0.75); }
         if (p.eye > 0.1) {
           const ux = Math.cos(ang), uy = Math.sin(ang), re = s.r0 * sc + (s.r1 - s.r0) * sc * 0.45, er = Math.max(1, re * 0.17 * (0.5 + p.eye));
-          for (const side of s.axial ? [-1, 1] : [0]) {
-            const x = ax + ux * L * 0.45 + nx * side * re * 0.62, y = ay + uy * L * 0.45 + ny * side * re * 0.62;
-            const g = ctx.createRadialGradient(x, y, 0, x, y, er * 1.5); g.addColorStop(0, 'rgba(8,4,6,.95)'); g.addColorStop(0.55, 'rgba(60,14,18,.9)'); g.addColorStop(0.8, 'rgba(150,50,30,.45)'); g.addColorStop(1, 'rgba(150,50,30,0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, er * 1.5, 0, TAU); ctx.fill();
-          }
+          for (const side of s.axial ? [-1, 1] : [0]) this.eye(ctx, ax + ux * L * 0.45 + nx * side * re * 0.62, ay + uy * L * 0.45 + ny * side * re * 0.62, er);
         }
         if (!eo && p.nerve > 0.05 && rm > 0.8) {
           ctx.strokeStyle = 'rgba(' + COL.nerve + ',' + (0.25 + 0.55 * p.nerve) + ')'; ctx.lineWidth = Math.max(0.6, rm * 0.10 * (0.5 + p.nerve));
@@ -196,13 +215,21 @@
       ctx.restore();
     }
 
+    // an eye: a cup of dark pigment with a red rim, and, where it is large enough to show one, a lens that catches the light
+    eye(ctx, x, y, er) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, er * 1.5); g.addColorStop(0, 'rgba(8,4,6,.96)'); g.addColorStop(0.5, 'rgba(52,12,16,.92)'); g.addColorStop(0.72, 'rgba(170,58,34,.6)'); g.addColorStop(1, 'rgba(170,58,34,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, er * 1.5, 0, TAU); ctx.fill();
+      if (er > 2.2) { const l = ctx.createRadialGradient(x - er * 0.32, y - er * 0.38, 0, x - er * 0.32, y - er * 0.38, er * 0.5); l.addColorStop(0, 'rgba(255,255,255,.85)'); l.addColorStop(0.5, 'rgba(210,235,255,.3)'); l.addColorStop(1, 'rgba(210,235,255,0)');
+        ctx.fillStyle = l; ctx.beginPath(); ctx.arc(x - er * 0.32, y - er * 0.38, er * 0.5, 0, TAU); ctx.fill(); }
+    }
+
     surface(ctx, segs, T, sc, opt) {
       ctx.save(); ctx.lineCap = 'round';
       for (const s of segs) {
         const p = s.p, [ax, ay] = T(s.ax, s.ay), [bx, by] = T(s.bx, s.by), ang = Math.atan2(by - ay, bx - ax), L = Math.hypot(bx - ax, by - ay);
         const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux, r0 = s.r0 * sc, r1 = s.r1 * sc;
         // cilia: rows of beating hairs. The wave runs at the rate, and in the direction, they actually beat.
-        if (p.cilia > 0.05 && L > 2 && r0 + r1 > 3) {
+        if (p.cilia > 0.05 && L > 2 && r0 + r1 > 3 && !opt.fringe) {
           const n = Math.min(60, Math.max(4, Math.round(L / 2.4 * (0.4 + p.cilia)))), beat = p.beat == null ? 1 : p.beat, ph = (opt.time || 0) * 14 * beat * (opt.drive == null ? 1 : opt.drive);
           ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(225,245,255,' + (0.25 + 0.4 * p.cilia) + ')'; ctx.beginPath();
           for (let k = 0; k < n; k++) for (const side of [-1, 1]) {
@@ -235,10 +262,20 @@
             ctx.fillStyle = 'rgba(14,6,8,' + Math.min(0.9, p.armor + p.skin - 0.3) + ')'; ctx.beginPath(); ctx.arc(x, y, er, 0, TAU); ctx.fill();
           }
         }
+        if (p.mouth > 0.1 && s.tip && r1 <= 1.5 && sc > 9) { // a mouth on a tip too fine to draw its opening: a warm point of light at the tip
+          const mr = 1.1 + 0.9 * p.mouth, g = ctx.createRadialGradient(bx, by, 0, bx, by, mr * 2.2); g.addColorStop(0, 'rgba(255,214,190,.9)'); g.addColorStop(0.45, 'rgba(255,150,120,.5)'); g.addColorStop(1, 'rgba(255,150,120,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, mr * 2.2, 0, TAU); ctx.fill();
+        }
         if (p.mouth > 0.1 && s.tip && r1 > 1.5) {
           const mr = r1 * (0.14 + 0.22 * p.mouth), far = Math.min(r1 * 0.6, L * 0.5), x = bx + ux * far, y = by + uy * far;
           const g = ctx.createRadialGradient(x, y, 0, x, y, mr * 1.25); g.addColorStop(0, 'rgba(6,3,10,.9)'); g.addColorStop(0.55, 'rgba(30,10,20,.7)'); g.addColorStop(0.8, 'rgba(255,170,150,.35)'); g.addColorStop(1, 'rgba(255,170,150,0)');
           ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, mr * 0.8, mr * 1.25, ang, 0, TAU); ctx.fill();
+        }
+        if (s.hp != null && s.hp < 0.97 && !s.gone && L > 2) { // a wound: tissue has been torn from this segment (it is also drawn thinner); raw red marks across it, more of them the more is gone
+          const lost = 1 - s.hp, n = Math.max(1, Math.round(lost * 7)); ctx.lineWidth = Math.max(0.7, Math.min(2, (r0 + r1) * 0.12)); ctx.strokeStyle = 'rgba(255,70,60,' + (0.35 + 0.5 * lost) + ')'; ctx.beginPath();
+          for (let k = 0; k < n; k++) { const u = 0.15 + 0.7 * hash(s.id * 71 + k * 29), r = (r0 + (r1 - r0) * u) * (0.55 + 0.45 * s.hp), side = hash(s.id * 13 + k * 7) < 0.5 ? -1 : 1, x = ax + ux * L * u + nx * side * r, y = ay + uy * L * u + ny * side * r, l2 = Math.max(1.5, r * (0.5 + 0.8 * lost));
+            ctx.moveTo(x, y); ctx.lineTo(x - nx * side * l2 + ux * l2 * 0.35, y - ny * side * l2 + uy * l2 * 0.35); }
+          ctx.stroke();
         }
         if (s.pad && opt.pads !== false && r1 * 2 > 1) {
           ctx.fillStyle = 'rgba(255,240,190,' + (0.12 + 0.5 * (s.press || 0)) + ')'; ctx.beginPath(); ctx.arc(bx, by, Math.max(1.2, r1 * 0.7), 0, TAU); ctx.fill();

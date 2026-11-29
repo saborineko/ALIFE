@@ -4,7 +4,7 @@
 // exact union inside a chain, smooth union between chains, thickness as a
 // height field), evaluated per pixel on the GPU in two passes:
 //   1. field  : distance, local radius, thickness, body-fixed coordinates, tissue amounts, muscle activity
-//   2. shade  : organs drawn in body coordinates under a lit translucent skin
+//   2. shade  : organs drawn in body coordinates under clear matter with a bright wall, as a body looks lit from the side against dark water
 // Organs are not sprites: the gut is a tube along the axis, muscle is striated
 // fibre along the body wall that brightens on the contracting side, gonad and
 // stores are cells, the nerve is a cord. Each appears where, and as much as,
@@ -15,7 +15,7 @@
 (function (G) {
   'use strict';
   const A = G.ALIFE2 = G.ALIFE2 || {};
-  const MAXS = 192, ROWS = 5;
+  const MAXS = 192, ROWS = 6;
   const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
   const FIELD = `#version 300 es
@@ -46,7 +46,10 @@ void main(){
     float r0 = mix(b.x, b.y, t), side = (d.x * e.y - d.y * e.x) < 0. ? 0. : 31.7, along = (c.w + tr * L) / max(r0, 1.);
     float wob = n1(along * 0.9 + side + uClock * 0.9) + 0.5 * n1(along * 2.1 - side + uClock * 1.7 + 13.) - 0.75;
     float r = r0 * (1. + pp.z * (uPlump + uFlex * wob)), s = length(d - t * e) - r;
-    if (s < gs) { gs = s; gr = r; gz = mix(b.z, b.w, t); gt = vec4(c.x, c.y, c.w + tr * L, (d.x * e.y - d.y * e.x) / L); gq = texelFetch(uSeg, ivec2(i, 3), 0); gp = pp; }
+    if (s < gs) { gs = s; gr = r; gz = mix(b.z, b.w, t); gt = vec4(c.x, c.y, c.w + tr * L, (d.x * e.y - d.y * e.x) / L); gq = texelFetch(uSeg, ivec2(i, 3), 0);
+      // (for the shading pass) how far along the body the nearest joint is, in body widths: w = 1 a joint at this segment's base, 2 at its far end, 3 both; and how ciliated the segment is
+      float jd = 99.; if (pp.w == 1. || pp.w == 3.) jd = min(jd, abs(tr) * L); if (pp.w >= 2.) jd = min(jd, abs(1. - tr) * L);
+      vec4 ex = texelFetch(uSeg, ivec2(i, 5), 0); gp = vec4(pp.x, pp.y, ex.x, jd / max(r0, 1.)); }
   }
   merge(S, R, Z, T, Q, P, gs, gr, gz, gt, gq, gp);
   float u = clamp(-S / R, 0., 1.);
@@ -55,7 +58,7 @@ void main(){
 }`;
   const SHADE = `#version 300 es
 precision highp float;
-uniform sampler2D t0, t1, t2, t3; uniform vec3 uBody, uRim, uArm, uDeep; uniform float uOrgans, uQ, uGut, uTime;
+uniform sampler2D t0, t1, t2, t3; uniform vec3 uBody, uRim, uArm, uDeep, uGlow; uniform float uOrgans, uQ, uGut, uTime, uEgg, uFill, uBeat, uUnit;
 out vec4 o;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -66,18 +69,29 @@ vec2 cells(vec2 x){ vec2 i = floor(x), f = fract(x); float d = 9., id = 0.;
   return vec2(d, id); }
 float Hh(ivec2 c){ return texelFetch(t0, c, 0).w; }
 void main(){
+  // The body as it would look lit from the side against dark water (dark-field): matter is clear, its wall is a bright line, what is inside glows in its own colour.
+  // Everything is measured in screen pixels, so a body a few pixels wide is a clean bright thread and a wide one shows what it is made of.
   ivec2 c = ivec2(gl_FragCoord.xy);
-  vec4 f = texelFetch(t0, c, 0); float s = f.x;
-  if (s > 5. * uQ) { o = vec4(0.); return; }
-  vec4 T = texelFetch(t1, c, 0), Q = texelFetch(t2, c, 0), P = texelFetch(t3, c, 0);
-  float a = T.x, k = T.y, U = T.z, V = T.w, R = max(f.y, 0.5), Z = f.z, H = f.w;
+  vec4 f = texelFetch(t0, c, 0); float sN = f.x / uQ, R = max(f.y, 0.5), Rp = R / uQ;       // distance to the edge (inside negative) and local half width, in screen pixels
+  float reach = 1.7 + 0.28 * min(Rp, 12.);                                                  // how far the light scattered by the wall, and the cilia, reach outside
+  float cl = 1.4 + 0.26 * min(Rp, 14.);                                                     // how long the cilia are on the screen
+  if (sN > max(reach * 2.4, cl)) { o = vec4(0.); return; }
+  vec4 T = texelFetch(t1, c, 0), P = texelFetch(t3, c, 0);
+  float a = T.x, k = T.y, U = T.z, V = T.w, Z = f.z, H = f.w;
+  if (sN > 0.8) { // outside the body: only the light scattered by the wall, and the fringe of beating cilia (their wave runs the way they really beat)
+    float halo = exp(-sN / reach) * 0.20 * (1. - smoothstep(6., 9., sN)), cil = clamp(abs(P.z), 0., 1.); vec3 rgb = uGlow * halo; float al = halo * 0.45;   // (the light ends within the margin a picture is given around its body)
+    if (cil > 0.02 && sN < cl) { float up = U / uQ / max(1.15, 0.09 * Rp + 0.85), ph = uTime * 13. * sign(P.z) * uBeat, hair = 0.5 + 0.5 * sin(up * 6.283 + 2.4 * sin(ph - up * 0.7) + (V < 0. ? 1.7 : 0.));
+      float fr = (1. - smoothstep(cl * 0.35, cl, sN)) * (0.25 + 0.75 * hair * hair * hair) * (0.16 + 0.42 * cil); rgb += mix(uRim, vec3(0.90, 0.97, 1.0), 0.55) * fr; al += fr * 0.75; }
+    o = vec4(rgb, min(1., al)); return; }
+  vec4 Q = texelFetch(t2, c, 0);
+  float mid = smoothstep(1.6, 4.5, Rp), big = smoothstep(6., 14., Rp), fine = smoothstep(8., 17., Rp);   // what can be shown: a thread, a body with a wall and a core, a body with its tissues, single cells
   float nx = (Hh(c + ivec2(-1, 0)) - Hh(c + ivec2(1, 0))) * 0.3 + (Hh(c + ivec2(-2, 0)) - Hh(c + ivec2(2, 0))) * 0.1;
   float ny = (Hh(c + ivec2(0, 1)) - Hh(c + ivec2(0, -1))) * 0.3 + (Hh(c + ivec2(0, 2)) - Hh(c + ivec2(0, -2))) * 0.1;
-  vec3 n = normalize(vec3(nx, ny, 1.));
+  vec3 n = normalize(vec3(nx * mid, ny * mid, 1.));
   vec3 L = normalize(vec3(-0.42, -0.58, 0.70)), L2 = normalize(vec3(0.6, 0.5, 0.35)), Hv = normalize(L + vec3(0, 0, 1));
   float diff = max(0., dot(n, L)), fill = max(0., dot(n, L2)), back = max(0., -dot(n.xy, L.xy) * 0.6 + n.z * 0.2);
-  float sp = pow(max(0., dot(n, Hv)), 30. + 60. * a) * (0.6 + 0.7 * a) + pow(max(0., dot(n, normalize(L2 + vec3(0, 0, 1)))), 40.) * 0.25;
-  float rim = pow(1. - n.z, 2.2), thick = H / (Z + 1e-6), e = -s;
+  float sp = (pow(max(0., dot(n, Hv)), 34. + 60. * a) * (0.55 + 0.7 * a) + pow(max(0., dot(n, normalize(L2 + vec3(0, 0, 1)))), 40.) * 0.2) * mid;
+  float thick = H / (Z + 1e-6);
 
   // ---- organs, in body coordinates: v across the body (-1..1), w along it in body widths
   float v = V / R, av = abs(v), w = U / R;
@@ -86,54 +100,77 @@ void main(){
     float inside = smoothstep(0.05, 0.45, thick);
     // muscle: fibres along the body wall with cross striation; the contracting side is brighter and thicker
     float on = max(0., sign(v) * P.x), band = smoothstep(0.40, 0.52, av) * (1. - smoothstep(0.80 + 0.06 * on, 0.93, av));
-    float fibre = 0.55 + 0.45 * sin(av * 52.), stria = 0.72 + 0.28 * sin(w * 9.5 * (1. + 0.35 * on));
-    float ma = clamp(Q.y * 1.6, 0., 1.) * band * fibre * stria * (0.30 + 0.70 * on);
-    org = vec3(0.98, 0.34, 0.32) * (0.55 + 0.75 * on); oa = ma * 0.85;
-    // gonad and stores: cells packed between gut and wall
-    vec2 gc = cells(vec2(U, V) / max(2.2, R * 0.16)); float mid = smoothstep(0.16, 0.30, av) * (1. - smoothstep(0.50, 0.62, av));
-    float go = step(1. - clamp(Q.w * 1.3, 0., 1.), gc.y) * (1. - smoothstep(0.30, 0.42, gc.x)) * mid;
-    org = mix(org, vec3(1.0, 0.60, 0.80) * (1.15 - gc.x), go); oa = max(oa, go * 0.8);
-    vec2 sc = cells(vec2(U, V) / max(2.6, R * 0.20) + 17.); float st = step(1. - clamp(P.y * 0.9, 0., 1.), sc.y) * (1. - smoothstep(0.26, 0.36, sc.x)) * (1. - smoothstep(0.62, 0.75, av));
-    org = mix(org, vec3(1.0, 0.92, 0.62) * (1.2 - sc.x), st * 0.8); oa = max(oa, st * 0.7);
-    // gut: a tube along the axis, pinched into chambers, with a wall and granular contents
+    float fibre = mix(1., 0.55 + 0.45 * sin(av * 52.), big), stria = mix(1., 0.72 + 0.28 * sin(w * 9.5 * (1. + 0.35 * on)), big);
+    float ma = clamp(Q.y * 1.6, 0., 1.) * band * fibre * stria * (0.34 + 0.66 * on);
+    org = vec3(1.0, 0.36, 0.40) * (0.62 + 0.8 * on); oa = ma * 0.85;
+    // (cells and droplets have a size of their own in the world, whatever the body's width: a larger body holds more of them, not larger ones)
+    // gonad: eggs packed between gut and wall. They swell as the next egg is paid for, and are small again when it has been laid.
+    // stores: droplets of reserve, as full as the body's reserve is.
+    float midband = smoothstep(0.14, 0.28, av) * (1. - smoothstep(0.52, 0.66, av));
+    float gAmt = clamp(Q.w * 1.3, 0., 1.), sAmt = clamp(P.y * 0.9, 0., 1.), go = 0., st = 0.; vec3 gcol = vec3(1.0, 0.56, 0.80), scol = vec3(1.0, 0.90, 0.56);
+    float cellv = fine * smoothstep(3.2, 6., 0.11 * uUnit / uQ);     // single cells are drawn where one is a few pixels across; below that the tissue is a soft band of its colour
+    if (cellv > 0.) {
+      vec2 gc = cells(vec2(U, V) / max(3.4 * uQ, 0.11 * uUnit)); float er = 0.20 + 0.24 * uEgg;
+      float g1 = step(1. - gAmt, gc.y) * (1. - smoothstep(er, er + 0.12, gc.x)) * midband;
+      go = g1 * cellv; gcol = mix(gcol, vec3(1.0, 0.80, 0.90), 0.6 * uEgg) * (1.3 - 1.2 * gc.x);
+      vec2 sc = cells(vec2(U, V) / max(3.6 * uQ, 0.12 * uUnit) + 17.); float sr = 0.12 + 0.24 * uFill;
+      float s1 = step(1. - sAmt, sc.y) * (1. - smoothstep(sr, sr + 0.10, sc.x)) * (1. - smoothstep(0.62, 0.75, av));
+      st = s1 * cellv; scol = scol * (1.3 - 1.4 * sc.x);
+    }
+    go = max(go, gAmt * midband * (0.30 + 0.40 * uEgg) * (1. - cellv)); st = max(st, sAmt * (1. - smoothstep(0.62, 0.75, av)) * (0.12 + 0.3 * uFill) * (1. - cellv));
+    org = mix(org, gcol, go); oa = max(oa, go * 0.85);
+    org = mix(org, scol, st * 0.85); oa = max(oa, st * 0.75);
+    // gut: a tube along the axis, pinched into chambers, with a wall and granular contents. Empty it is pale and narrow; full it is wide and glows amber.
     float wave = sin(w * 2.3 - uTime * 4.0 * step(0.02, uGut)); // contents are squeezed along only while there is something to digest
-    float gw = clamp(Q.x, 0., 1.) * 0.46 * (0.50 + 0.42 * uGut) * (0.86 + (0.10 + 0.20 * uGut) * wave + 0.12 * (noise(vec2(U, V) * 0.15) - 0.5)), gz = (1. - smoothstep(gw * 0.55, gw * 1.05, av)) * step(0.03, Q.x);
-    float wall = smoothstep(gw * 0.55, gw * 0.95, av), grn = cells(vec2(U, V) / max(1.6, R * 0.10) + 31.).x;
-    vec3 gcol = mix(mix(vec3(0.62, 0.50, 0.40), vec3(1.0, 0.62, 0.22), smoothstep(0., 0.5, uGut)), vec3(0.93, 0.80, 0.34), wall) * (0.70 + 0.5 * noise(vec2(U, V) * 0.5)) * (0.75 + 0.45 * smoothstep(0.1, 0.5, grn));
-    org = mix(org, gcol, gz); oa = max(oa, gz * 0.9);
+    float gw = clamp(Q.x, 0., 1.) * 0.46 * (0.42 + 0.52 * uGut) * (0.86 + (0.10 + 0.20 * uGut) * wave * mid + 0.12 * (noise(vec2(U, V) * 0.15 / uQ) - 0.5) * big), gz = (1. - smoothstep(gw * 0.55, gw * 1.05, av)) * step(0.03, Q.x);
+    float wall = smoothstep(gw * 0.55, gw * 0.95, av), grn = fine > 0. ? mix(0.3, cells(vec2(U, V) / max(2.4 * uQ, 0.045 * uUnit) + 31.).x, fine) : 0.3;
+    vec3 gutc = mix(mix(vec3(0.50, 0.46, 0.42), vec3(1.0, 0.66, 0.20), smoothstep(0., 0.45, uGut)), vec3(0.98, 0.84, 0.40), wall * (0.4 + 0.6 * uGut)) * (0.80 + 0.4 * noise(vec2(U, V) * 0.5 / uQ) * big) * (0.80 + 0.4 * smoothstep(0.1, 0.5, grn));
+    org = mix(org, gutc, gz); oa = max(oa, gz * (0.55 + 0.4 * smoothstep(0., 0.3, uGut)));
     // nerve: a cord along the axis with a ganglion in every stretch of body, a brain where there is much
-    float cord = 1. - smoothstep(0.035, 0.075, abs(v - 0.02)), gang = (1. - smoothstep(0.08, 0.16, length(vec2(fract(w * 0.9) - 0.5, v * 1.3))));
-    float brain = (1. - smoothstep(0.25, 0.42, av)) * smoothstep(0.55, 0.8, Q.z) * (0.6 + 0.4 * noise(vec2(U, V) * 0.7));
+    float cord = 1. - smoothstep(0.035, 0.075 + 0.05 * (1. - big), abs(v - 0.02)), gang = (1. - smoothstep(0.08, 0.16, length(vec2(fract(w * 0.9) - 0.5, v * 1.3)))) * mid;
+    float brain = (1. - smoothstep(0.25, 0.42, av)) * smoothstep(0.55, 0.8, Q.z) * (0.6 + 0.4 * noise(vec2(U, V) * 0.7 / uQ));
     float ne = clamp(Q.z * 1.8, 0., 1.) * max(cord, gang * 0.9); ne = max(ne, brain * 0.8);
-    org = mix(org, vec3(0.76, 0.56, 1.0) * (0.9 + 0.5 * gang), ne); oa = max(oa, ne * 0.85);
-    oa *= inside * (0.72 + 0.5 * hash(floor(vec2(U, V) / uQ) + 5.));
+    org = mix(org, vec3(0.74, 0.58, 1.0) * (0.95 + 0.5 * gang), ne); oa = max(oa, ne * 0.85);
+    oa *= inside;
   }
 
-  // ---- body matter, as a microscope shows it: no drawn outline. The edge is where the
-  // grainy substance thins out, slightly irregular, with a faint halo just outside it.
-  vec2 bp = vec2(U, V) / uQ;                                   // body-fixed coordinates in screen pixels
-  float st = hash(floor(bp)), st2 = hash(floor(bp * 0.5) + 11.), lump = noise(bp * 0.22), lump2 = noise(bp * 0.07 + 5.);
-  float grain = 0.50 + 0.85 * st * st + 0.30 * st2;            // stipple
-  float eN = e / uQ + (noise(bp * 0.3) - 0.5) * 2.4 + (lump2 - 0.5) * 1.6;   // depth inside the edge, with a ragged margin
-  float dens = smoothstep(-0.6, 4.5, eN);                      // substance thickens inwards
-  float halo = (1. - smoothstep(0., 3.2, -eN)) * step(eN, 0.);  // just outside
-  float membrane = exp(-(eN - 1.4) * (eN - 1.4) * 0.45);       // a soft denser band, not a line
-  float ring = 0.5 + 0.5 * sin(U * 6.283 / max(2.6 * uQ, R * 0.16));
+  // ---- body matter
+  vec2 bp = vec2(U, V) / uQ;                                    // body-fixed coordinates in screen pixels
+  float lump = noise(bp * 0.22), lump2 = noise(bp * 0.07 + 5.), st0 = hash(floor(bp));
+  float grain = mix(1., 0.78 + 0.40 * st0 * st0 + 0.14 * hash(floor(bp * 0.5) + 11.), fine * 0.8);   // fine granules, only where the body is wide enough to show them
+  float e = -sN + ((noise(bp * 0.3) - 0.5) * 1.5 + (lump2 - 0.5) * 1.0) * big * (1. - a);  // depth inside the edge; a large soft body has a slightly uneven margin
+  float cov = smoothstep(-0.75, 0.75, e);
+  float mw = 0.50 + 0.06 * min(Rp, 14.), membrane = exp(-(e - mw) * (e - mw) / (mw * mw));  // the wall: a bright line just inside the edge
   // colour comes from what the body is made of, glowing from the core outwards
-  float tsum = Q.x + Q.y + Q.z + Q.w + 1e-4;
-  vec3 tissue = (Q.x * vec3(1.0, 0.72, 0.30) + Q.y * vec3(1.0, 0.40, 0.42) + Q.z * vec3(0.62, 0.48, 1.0) + Q.w * vec3(1.0, 0.55, 0.85)) / tsum;
+  float tsum = Q.x + Q.y + Q.z + Q.w + P.y + 1e-4;
+  vec3 tissue = (Q.x * vec3(1.0, 0.72, 0.30) + Q.y * vec3(1.0, 0.40, 0.42) + Q.z * vec3(0.66, 0.52, 1.0) + Q.w * vec3(1.0, 0.55, 0.85) + P.y * vec3(1.0, 0.90, 0.60)) / tsum;
   float core = thick * thick * smoothstep(0., 1.2, tsum);
-  vec3 base = mix(mix(uBody, uArm, a), tissue, 0.45 * core);
-  float lightK = 0.34 + 0.50 * diff + 0.12 * fill;
-  vec3 col = base * lightK * (0.55 + 0.75 * grain) * (0.82 + 0.36 * lump) + tissue * core * 0.22 + uDeep * 0.14 * back
-           + uRim * (membrane * 0.30 + rim * 0.18) + (0.10 + 0.14 * a) * ring * thick * uRim * 0.5 + sp * (0.25 + 0.6 * a);
-  float al = dens * (0.26 + 0.24 * k + 0.42 * a) * (0.50 + 0.50 * thick) * (0.45 + 0.80 * grain) * (0.80 + 0.40 * lump)
-           + membrane * (0.16 + 0.10 * k + 0.3 * a) * (0.6 + 0.6 * st) + sp * (0.2 + 0.5 * a);
-  al = min(al, 0.95) * smoothstep(-0.8, 0.8, eN);
-  float hal = halo * 0.10 * (0.5 + st);
-  // organs are lit a little by the same light, and seen through the matter in front of them
-  vec3 ocol = org * (0.72 + 0.38 * diff); float oal = oa * smoothstep(0.5, 3.5, eN);
-  o = vec4(col * al + ocol * oal * (1. - al * 0.7) + uRim * hal * (1. - al), al + oal * (1. - al * 0.7) * (1. - al) + hal * (1. - al));
+  vec3 base = mix(mix(uBody, uArm, a), tissue, 0.5 * core);
+  float lightK = mix(0.95, 0.40 + 0.52 * diff + 0.14 * fill, mid);
+  float ring = 0.5 + 0.5 * sin(U * 6.283 / max(2.6 * uQ, R * 0.16));
+  vec3 col = base * lightK * grain * (0.86 + 0.28 * lump) + tissue * core * 0.20 + uDeep * 0.12 * back + (0.06 + 0.16 * a) * ring * thick * uRim * big;
+  float opac = clamp(0.10 + 0.30 * k + 0.62 * a, 0., 0.93);                                // thin bare skin is clear, thick skin clouds it, armour hides what is inside
+  float alM = opac * (0.42 + 0.58 * thick) * (0.80 + 0.40 * grain * lump);
+  // joints: a thin dark seam with a light lip, where one segment ends and the next begins
+  float jn = smoothstep(2.5, 7., Rp), jl = (1. - smoothstep(0.03, 0.13, P.w)) * jn, jr = exp(-(P.w - 0.22) * (P.w - 0.22) / 0.006) * jn;
+  col *= 1. - 0.40 * jl; alM = alM * (1. + 0.4 * jl) + 0.08 * jl;
+  // layers, from the back: organs, the matter in front of them, the wall, then light
+  vec3 ocol = org * (0.80 + 0.36 * diff * mid); float oal = oa * smoothstep(0.2, 2.2, e);
+  float alF = min(alM, 0.93) * mix(1., 0.45, oal);
+  vec3 rgb = col * alF + ocol * oal * (1. - alF); float al = alF + oal * (1. - alF);
+  vec3 wallc = mix(uRim, mix(uRim, tissue, 0.6) * 1.15, (1. - mid) * smoothstep(0.05, 0.6, tsum));  // a thread too thin to show its inside takes a tint of what it is made of
+  float alE = membrane * (0.50 + 0.22 * k + 0.22 * a) * (0.85 + 0.3 * st0 * big);
+  rgb = wallc * alE + rgb * (1. - alE); al = alE + al * (1. - alE);
+  float glass = pow(1. - thick, 2.2) * mid * (1. - 0.7 * a);                                // light gathered in the curved wall
+  float inner = (0.13 + 0.22 * thick) * (1. - 0.6 * a) * (1. - 0.5 * oal) * (0.55 + 0.45 * uFill);   // the matter itself scatters a little light: a body is never darker than the water behind it. A starving body is paler.
+  rgb += uBody * inner * (0.8 + 0.4 * lump) + uGlow * glass * 0.18 + uRim * jr * 0.14 + vec3(1.0, 0.98, 0.95) * sp * (0.35 + 0.6 * a); al = min(1., al + inner * 0.25 + glass * 0.08 + sp * 0.35);
+  rgb *= cov; al *= cov;
+  // ---- the last pixel of the edge: the same light and fringe as just outside it, under what covers the pixel
+  float out0 = max(sN, 0.), halo = exp(-out0 / reach) * (1. - cov) * 0.20, cil = clamp(abs(P.z), 0., 1.);
+  if (cil > 0.02) { float up = bp.x / max(1.15, 0.09 * Rp + 0.85), ph = uTime * 13. * sign(P.z) * uBeat, hair = 0.5 + 0.5 * sin(up * 6.283 + 2.4 * sin(ph - up * 0.7) + (V < 0. ? 1.7 : 0.));
+    float fr = (1. - smoothstep(cl * 0.35, cl, out0)) * (1. - cov) * (0.25 + 0.75 * hair * hair * hair) * (0.16 + 0.42 * cil); rgb += mix(uRim, vec3(0.90, 0.97, 1.0), 0.55) * fr; al += fr * 0.75; }
+  rgb += uGlow * halo; al = min(1., al + halo * 0.45);
+  o = vec4(rgb, al);
 }`;
 
   class GpuSkin {
@@ -151,7 +188,7 @@ void main(){
         const prog = fs => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
         this.pField = prog(FIELD); this.pShade = prog(SHADE);
         const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
-        this.uF = loc(this.pField, ['uSeg', 'uN', 'uRes', 'uClock', 'uFlex', 'uPlump']); this.uS = loc(this.pShade, ['t0', 't1', 't2', 't3', 'uBody', 'uRim', 'uArm', 'uDeep', 'uOrgans', 'uQ', 'uGut', 'uTime']);
+        this.uF = loc(this.pField, ['uSeg', 'uN', 'uRes', 'uClock', 'uFlex', 'uPlump']); this.uS = loc(this.pShade, ['t0', 't1', 't2', 't3', 'uBody', 'uRim', 'uArm', 'uDeep', 'uGlow', 'uOrgans', 'uQ', 'uGut', 'uTime', 'uEgg', 'uFill', 'uBeat', 'uUnit']);
         const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         this.seg = gl.createTexture(); this.data = new Float32Array(MAXS * ROWS * 4);
@@ -177,13 +214,14 @@ void main(){
     }
     // groups: arrays of pixel-space segments in draw order (from Renderer.layout).
     // Returns the canvas; the picture is in this.region = [sx, sy, w, h] of it.
-    render(groups, w, h, colors, organs, q, gut, time, flex, plump) {
+    // state (optional): { egg: how far the next egg is paid for (0..1), fill: how full the reserve is (0..1), beat: how hard the cilia are driven (0..1), unit: picture pixels per unit of length }
+    render(groups, w, h, colors, organs, q, gut, time, flex, plump, state) {
       const gl = this.gl, d = this.data; if (this.lost || !gl || gl.isContextLost()) { this.gone(); return null; } this.reserve(w, h); if (!this.ok) return null;
       let n = 0;
       for (const grp of groups) for (const p of grp) {
         if (n >= MAXS) break;
         d.set([p.ax, p.ay, p.bx, p.by], n * 4); d.set([p.r0, p.r1, p.z0, p.z1], (MAXS + n) * 4); d.set([p.armor, p.skin, p.group, p.u0], (2 * MAXS + n) * 4);
-        d.set([p.gut, p.muscle, p.nerve, p.gonad], (3 * MAXS + n) * 4); d.set([p.act, p.store, p.soft, 0], (4 * MAXS + n) * 4); n++;
+        d.set([p.gut, p.muscle, p.nerve, p.gonad], (3 * MAXS + n) * 4); d.set([p.act, p.store, p.soft, p.joint || 0], (4 * MAXS + n) * 4); d.set([p.cilia || 0, 0, 0, 0], (5 * MAXS + n) * 4); n++;
       }
       gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, w, h); gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.seg); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAXS, ROWS, gl.RGBA, gl.FLOAT, d);
@@ -193,6 +231,7 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(this.pShade);
       this.tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.uS['t' + i], i); });
       gl.uniform3fv(this.uS.uBody, colors.body); gl.uniform3fv(this.uS.uRim, colors.rim); gl.uniform3fv(this.uS.uArm, colors.arm); gl.uniform3fv(this.uS.uDeep, colors.deep); gl.uniform1f(this.uS.uOrgans, organs ? 1 : 0); gl.uniform1f(this.uS.uQ, q || 1); gl.uniform1f(this.uS.uGut, gut == null ? 0.6 : Math.max(0, Math.min(1, gut))); gl.uniform1f(this.uS.uTime, (time || 0) % 1000);
+      gl.uniform3fv(this.uS.uGlow, colors.glow || colors.rim); gl.uniform1f(this.uS.uEgg, state && state.egg != null ? Math.max(0, Math.min(1, state.egg)) : 0.3); gl.uniform1f(this.uS.uFill, state && state.fill != null ? Math.max(0, Math.min(1, state.fill)) : 0.6); gl.uniform1f(this.uS.uBeat, state && state.beat != null ? Math.max(0, Math.min(1.5, state.beat)) : 1); gl.uniform1f(this.uS.uUnit, state && state.unit > 0 ? state.unit : 40 * (q || 1));
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.region = [0, this.h - h, w, h];
       return this.canvas;

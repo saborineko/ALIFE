@@ -98,6 +98,24 @@ test('the picture is computed from the body: pose and shape change the pixels', 
   assert.ok(diff > 100, 'pose changed pixels: ' + diff);
 });
 
+test('a body far away is still drawn part by part: each part as wide as it is, a fine part never thinner than the screen can show, joints where segments meet', () => {
+  const R = new A.render.Renderer(), { plan } = sample('tail'), view = { cx: 0, cy: 0, scale: 8, w: 240, h: 160 };
+  // the picture's layout: a part thinner than the screen can show gets the thinnest it can show (in the picture's own pixels, here drawn at twice the size)
+  const flat = R.layout(plan.segs.map(s => Object.assign({}, s, { r0: 0.001, r1: 0.001 })), view, 2).flat();
+  assert.ok(flat.length === plan.segs.length && flat.every(q => q.r0 >= 1.1 - 1e-9 && q.r1 >= 1.1 - 1e-9));
+  const marks = R.layout(plan.segs, view, 1).flat();
+  assert.ok(marks.some(q => q.joint & 1) && marks.some(q => q.joint & 2), 'joints are marked at both ends of the segments that have them');
+  assert.equal(marks.filter(q => !(q.joint & 1)).length, plan.segs.filter(s => s.parent < 0).length, 'only the root begins without a joint');
+  // the small drawing: a wide part and a fine part of one body are stroked at their own widths (before v2.0.77 every part was drawn at the width of the body's last part)
+  const calls = [], ctx = { save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() { calls.push(this.lineWidth); }, lineWidth: 1, strokeStyle: '', lineCap: '', lineJoin: '' };
+  const tissue = { gut: 0.6, nerve: 0.1, gonad: 0, muscle: 0 }, two = [{ ax: 0, ay: 0, bx: 2, by: 0, r0: 0.5, r1: 0.5, len: 2, parent: -1, p: tissue }, { ax: 2, ay: 0, bx: 4, by: 0, r0: 0.05, r1: 0.05, len: 2, parent: 0, p: tissue }];
+  R.mini(ctx, two, { cx: 2, cy: 0, scale: 8, x: 100, y: 100 }, { hue: 120, gut: 0.5 });
+  assert.ok(calls.includes(8) && calls.includes(1.2), 'widths stroked: ' + [...new Set(calls)].join(', '));
+  assert.ok(Math.min(...calls) >= 0.6, 'nothing thinner than the screen can show');
+  const gone = []; R.mini(Object.assign({}, ctx, { stroke() { gone.push(this.lineWidth); } }), [Object.assign({}, two[0], { gone: true })], { cx: 0, cy: 0, scale: 8, x: 0, y: 0 }, {});
+  assert.equal(gone.length, 0, 'a part that has been cut off is not drawn');
+});
+
 // ---- Phase 2: energy budget and the world
 for (const f of ['organs', 'engine']) require('../alife2-' + f + '.js');
 const prof = (id, over) => A.organs.profile(sample(id, over).plan);
