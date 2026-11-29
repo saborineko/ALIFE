@@ -6,15 +6,21 @@
 //   steer     once a second the body is turned (by at most `turn` radians) so that the push of its own cilia points to the richest cell within `reach`;
 //             it gets there, or not, by its own swimming in the water as it is. Perfect knowledge and perfect steering, the body's own engine.
 //   straight  turned the same way towards a direction drawn at random and kept for 60 s: a heading that is held, no knowledge. The control for `steer`.
+//   grad      turned the same way up the slope of the dissolved food across the body itself (read at the body's own reach to either side, at least 1 unit):
+//             what a body could know from senses on its own parts, with perfect steering. Compared with `straight`.
+//   klino     knows only what one sense at the middle of the body can tell: whether the water there is poorer than `lag` seconds ago. While it is, the body is
+//             turned by an angle drawn at random (up to `turn` radians to either side); otherwise it is left alone. No slope, no direction: the least knowledge.
+//   rturn     the control for `klino`: the bodies of this half are turned as often and as far, but who is turned is drawn at random among them every second
+//             (each body's own "poorer than before" is handed to another body of its half), so the turns tell nothing about the water.
 //   none      left alone.
 // Read like tools/alife2-design-assay.js: the same split is run twice (`other` gives the first way of moving to the other half) and the two runs are compared.
 // Usage: node tools/alife2-oracle.js <seconds> <world.json(.gz)> <wayA> <wayB> run <k> [other|-] [key=value,...]     (one JSON line)
 //        settings: rules to switch on (vents=1, still=25, ...), numbers of the world (flow, ventArea, ventRadius, ventLean, ventLife, nutrientDiffuse, nutrientRegrow),
-//        and of the tool: reach=<cells> (default 1), every=<seconds between jumps> (default 20), turn=<radians a second> (default 1)
+//        and of the tool: reach=<cells> (default 1), every=<seconds between jumps> (default 20), turn=<radians a second> (default 1), lag=<seconds> (default 1)
 //        node tools/alife2-oracle.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
 for (const f of ['development', 'neural', 'physics', 'organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
-const WAYS = { jump: 'いちばん濃いマスへ置く', rjump: '無作為なマスへ置く', steer: '自分の泳ぎで、いちばん濃いほうへ向ける', straight: '自分の泳ぎで、無作為な向きを保つ', none: '何もしない' };
+const WAYS = { jump: 'いちばん濃いマスへ置く', rjump: '無作為なマスへ置く', steer: '自分の泳ぎで、いちばん濃いほうへ向ける', straight: '自分の泳ぎで、無作為な向きを保つ', grad: '自分の泳ぎで、身体の幅で読める傾きの上りへ向ける', klino: '水が薄くなっていくあいだ、無作為に向きを変える', rturn: '同じ頻度で、水と無関係に向きを変える', none: '何もしない' };
 if (process.argv[2] === 'report') {
   const rows = fs.readFileSync(process.argv[3], 'utf8').split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l)), mean = l => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), sd = l => { const m = mean(l); return l.length > 1 ? Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / (l.length - 1)) : 0; };
   const sg = (x, d) => (x >= 0 ? '+' : '') + x.toFixed(d), pm = (l, d) => sg(mean(l), d) + ' ± ' + (sd(l) / Math.sqrt(l.length)).toFixed(d) + '（' + l.map(x => sg(x, d)).join('、') + '）';
@@ -35,9 +41,9 @@ if (process.argv[2] === 'report') {
 const [secs, file, wayA, wayB, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), k = Number(kArg), G = A.genome, P = A.physics, side = sideArg === 'other' ? 2 : 1;
 if (!(wayA in WAYS) || !(wayB in WAYS)) { console.error('ways: ' + Object.keys(WAYS).join(', ')); process.exit(1); }
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
-let reach = 1, every = 20, turnMax = 1;
+let reach = 1, every = 20, turnMax = 1, lag = 1;
 if (setArg) { const on = {}, NUM = ['flow', 'ventArea', 'ventRadius', 'ventLean', 'ventLife', 'nutrientDiffuse', 'nutrientRegrow'];
-  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'reach') reach = Number(v); else if (key === 'every') every = Number(v); else if (key === 'turn') turnMax = Number(v); else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
+  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'reach') reach = Number(v); else if (key === 'every') every = Number(v); else if (key === 'turn') turnMax = Number(v); else if (key === 'lag') lag = Math.max(1, Math.round(Number(v))); else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
   w.enable(on); if (w.vents && w.ventInit && setArg.includes('vent') && !('vents' in on)) w.ventInit(); }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k), pr = G.rng(9300 + k), TAU = 2 * Math.PI, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const way = tag => (tag === side ? wayA : wayB), cell = w.cell, cols = w.cols, rows = w.rows, cap = w.nutrientCap;
@@ -55,17 +61,27 @@ function rotate(o, d) { const b = o.b, c = P.com(b), cs = Math.cos(d), sn = Math
     rx = b.vx[q] - vx; ry = b.vy[q] - vy; b.vx[q] = vx + rx * cs - ry * sn; b.vy[q] = vy + rx * sn + ry * cs; }
   if (b.th != null) b.th += d; P.pose(b); }
 const wrapA = a => a - TAU * Math.round(a / TAU);
+// the slope of the dissolved food across the body: read at the body's own reach to either side of its middle (null: flat)
+function slope(o) { let R = 1; for (const s of o.b.segs) if (!s.gone && s.ax != null) { const d = Math.hypot((s.ax + s.bx) * 0.5 - o.cx, (s.ay + s.by) * 0.5 - o.cy); if (d > R) R = d; }
+  const y0 = clamp(o.cy - R, 0, w.H), y1 = clamp(o.cy + R, 0, w.H), gx = w.nutAt(o.cx + R, o.cy, w.nut) - w.nutAt(o.cx - R, o.cy, w.nut), gy = w.nutAt(o.cx, y1, w.nut) - w.nutAt(o.cx, y0, w.nut); return gx * gx + gy * gy > 1e-20 ? Math.atan2(gy, gx) : null; }
+// how well the push of the body points to the richest cell around it (the aim of `steer`), for the ways that do not know that cell
+function aimAt(o, j) { const [dc, dr] = target(o, false); if (!dc && !dr) return; const h = push(o); if (h != null) { aimS[j] += Math.cos(wrapA(Math.atan2(dr, dc) - h)); aimN[j]++; } }
 const Z = () => [0, 0, 0], life = Z(), water = Z(), inc = Z(), dist = Z(), aimS = Z(), aimN = Z(), moved = Z(), count = tag => { let n = 0; for (const o of w.bodies) if (o.tag === tag) n++; return n; }, share = () => { const a = count(1), b = count(2); return a + b ? a / (a + b) : 0; }, share0 = share(), bodies0 = w.bodies.length;
 for (let i = 0; i < 30 * T && w.bodies.length; i++) {
   const before = w.bodies; w.step(); for (const o of before) if (o.dead && o.tag) died[o.tag]++;
   if (i % 30 !== 29) continue; const sec = (i + 1) / 30;
+  for (const tag of [1, 2]) { const how = way(tag); if (how !== 'klino' && how !== 'rturn') continue; const L = [];
+    for (const o of w.bodies) if (o.tag === tag) { const c = w.nutAt(o.cx, o.cy, w.nut), hist = o._h || (o._h = []); hist.push(c); if (hist.length > lag + 1) hist.shift(); o._turn = hist.length > lag && c < hist[0] - 1e-9; L.push(o); }
+    if (how === 'rturn') { const f = L.map(o => o._turn); for (let q = f.length - 1; q > 0; q--) { const z = Math.floor(pr() * (q + 1)), t = f[q]; f[q] = f[z]; f[z] = t; } L.forEach((o, q) => { o._turn = f[q]; }); } }
   for (const o of w.bodies) { const j = o.tag; if (!j) continue; const how = way(j);
     life[j]++; water[j] += w.nutAt(o.cx, o.cy, w.nut) / cap; const got = (o.absorbed || 0) + (o.eaten || 0); if (o._got != null) { inc[j] += got - o._got; dist[j] += o.path - o._path; } o._got = got; o._path = o.path;
     if (how === 'jump' || how === 'rjump') { if ((sec + o.id) % every === 0) { const [dc, dr] = target(o, how === 'rjump'); if (dc || dr) { shift(o, dc * cell, dr * cell); moved[j]++; } } }
     else if (how === 'steer' || how === 'straight') { const h = push(o); if (h == null) continue; let want;
       if (how === 'steer') { const [dc, dr] = target(o, false); if (!dc && !dr) { aimS[j] += 1; aimN[j]++; continue; } want = Math.atan2(dr, dc); }
       else { if (o._dir == null || sec >= o._until) { o._dir = pr() * TAU; o._until = sec + 60; } want = o._dir; }
-      const d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) rotate(o, d); const h2 = push(o); if (h2 != null) { aimS[j] += Math.cos(wrapA(want - h2)); aimN[j]++; } } }
+      const d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) rotate(o, d); const h2 = push(o); if (h2 != null) { aimS[j] += Math.cos(wrapA(want - h2)); aimN[j]++; } }
+    else if (how === 'grad') { const h = push(o); if (h == null) continue; const want = slope(o); if (want != null) { const d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) { rotate(o, d); moved[j]++; } } aimAt(o, j); }
+    else if (how === 'klino' || how === 'rturn') { if (push(o) == null) continue; if (o._turn) { rotate(o, (pr() * 2 - 1) * turnMax); moved[j]++; } aimAt(o, j); } }
 }
 const per = (a, j) => a[j] / Math.max(1, life[j]), two = f => [0, +f(1).toPrecision(5), +f(2).toPrecision(5)];
 console.log(JSON.stringify({ world: file.split('/').pop().replace(/\.json(\.gz)?$/, ''), set: setArg || '', T, k, side, wayA, wayB, reach, every, turn: turnMax, t: Math.round(w.t), bodies0, bodies: w.bodies.length, share0: +share0.toFixed(4), shareEnd: +share().toFixed(4),
