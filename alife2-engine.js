@@ -377,6 +377,10 @@
       // Two things are written down. "held": the physics had to hold a particle of this body at its limit of 60 in this step (K.vmax) - parts of a crowded body
       // pushing each other while it grows; known, bounded, a tremor of a few steps. "fast": an end faster than 60 that the limit did not hold - not known, to be reported.
       const cap = b.capped; if (cap) { o.capped = (o.capped || 0) + cap; b.capped = 0; } if (!cap && !(m > 60)) return;
+      // (m is |vx| + |vy|: cheap, and never less than the speed. The limit is on the speed itself, against the water: an end moving at 46 along a diagonal has
+      // m = 61 and was rightly not held. So before calling an end "fast", its speed is measured as the limit measures it. Found when a body that trembled
+      // after growing was written down as "fast" at a true speed of 46.4.)
+      if (!cap) { const fx = b.env ? b.env.flowX || 0 : 0, fy = b.env ? b.env.flowY || 0 : 0; let e2 = 0; for (let k = 0; k < b.np; k++) { const rx = vx[k] - fx, ry = vy[k] - fy, r2 = rx * rx + ry * ry; if (r2 > e2) e2 = r2; } if (!(e2 > 3600.5)) return; m = Math.sqrt(e2); }
       const kind = cap ? 'held' : 'fast', flag = cap ? 'trembled' : 'hasty';
       if (o[flag]) { if (m > o[flag]) { o[flag] = m; const r = this.nearFaults && this.nearFaults.find(f => f.id === o.id && f.kind === kind); if (r) r.speed = m; } return; }
       o[flag] = m; this.counts[flag] = (this.counts[flag] || 0) + 1; if (!this.nearFaults) this.nearFaults = [];
