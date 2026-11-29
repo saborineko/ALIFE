@@ -83,7 +83,14 @@
     voice: [0, 1, 0, 'n', 's'],     // sound-making tissue (costs upkeep, and energy for every sound): how loud this segment can be
     pitch: [0, 1, 0.5, 'n', 's'],   // the pitch of its voice at rest
     bend: [0, 0.5, 0.1, 'n', 's'],  // how far a neuron can push that pitch up or down
-    mVoice: [-1.5, 1.5, 0, 'n', 's'] // signal -> how loudly this segment's voice sounds (0 = no effect: silent unless a neuron drives it)
+    mVoice: [-1.5, 1.5, 0, 'n', 's'], // signal -> how loudly this segment's voice sounds (0 = no effect: silent unless a neuron drives it)
+    // Matter (marked 'q': these only change in worlds where bodies can secrete). A segment with gland tissue lays inert matter into the water where its outer end is.
+    // The matter stays for long after the body is gone; water in it moves less, and drifting grains catch in it (see the engine: nest).
+    gland: [0, 1, 0, 'n', 'q'],     // secreting tissue (costs upkeep): how much matter this segment can lay down per second
+    mSec: [-1.5, 1.5, 0, 'n', 'q'], // signal -> how hard this segment's gland secretes (0 = no effect: idle unless a neuron drives it)
+    // (rewire, marked 'y': these only change in worlds where connections come and go with use) for the segment's own input connections, all at once:
+    nLife: [-1, 1, 0, 'n', 'y'],    // above 0: there at birth, each withers while its input and the signal are not active together. Below 0: not there at birth, forms while they are. The size is the speed
+    nUse: [0.02, 1, 0.15, 'n', 'y'] // how active an input and the signal must be together to count as used
   };
   const LINK_FIELDS = {
     at: [0, 1, 1, 'n'],            // where along the parent
@@ -205,8 +212,13 @@
   //   e  (only in worlds with sound) what the segment's own ear reports
   // and two more targets there: V how loudly the segment's voice sounds, Q how far its pitch is pushed up or down.
   const NN_POOL = [NN_SENSE, NN_SENSE.concat('g'), NN_SENSE.concat('e'), NN_SENSE.concat('g', 'e')], NN_SENSE_L = NN_POOL[3], NN_EFF_S = NN_EFF.concat('V', 'Q');
+  // (brain) In worlds where the nervous system can grow apart from the body: a part may carry up to NN_BIG neurons, and a neuron can be wired beyond its neighbours:
+  //   r0..rz  the neuron of that name in the root segment (the trunk of the body), from anywhere
+  //   d0..dz  the mean of the neurons of that name over all the other segments of the body
+  // A connection that reaches far costs more to keep, the deeper in the body its own segment lies (see organs). Needs named neurons (wire).
+  const NN_BIG = 16, NN_FAR = ['r', 'd'], NN_REF_B = NN_REF.concat(NN_FAR);
   const nnSource = (r, L, S) => { const pool = NN_POOL[(L ? 1 : 0) + (S ? 2 : 0)]; return r() < 0.6 ? pool[r.int(pool.length)] : NN_REF[r.int(NN_REF.length)] + r.int(NN_MAX); };
-  const nnValid = c => typeof c === 'string' && (NN_SENSE_L.includes(c) || (c.length === 2 && NN_REF.includes(c[0]) && ((c[1] >= '0' && c[1] <= '9') || (c[1] >= 'a' && c[1] <= 'z'))));
+  const nnValid = c => typeof c === 'string' && (NN_SENSE_L.includes(c) || (c.length === 2 && (NN_REF.includes(c[0]) || NN_FAR.includes(c[0])) && ((c[1] >= '0' && c[1] <= '9') || (c[1] >= 'a' && c[1] <= 'z'))));
   // (wire) In worlds where neurons have names, a neuron carries `id` (0..35, written 0-9 a-z) and a reference names the neuron it means, wherever that neuron stands
   // in its part's list. Without names a reference counts places (s1 = the second neuron of this segment), and removing a neuron makes every reference to a later
   // one read its neighbour instead. A neuron without a name is known by its place, so genomes from before the rule keep their wiring when names are given out.
@@ -216,24 +228,30 @@
     for (let k = 0; k < 12; k++) { const id = r.int(36); if (!here.has(id) && !meant.has(id)) return id; } for (let id = 0; id < 36; id++) if (!here.has(id)) return id; return 0; }
   function sanitizeNN(p) {
     if (p.nn == null) return; if (!Array.isArray(p.nn)) { delete p.nn; return; }
-    p.nn = p.nn.slice(0, NN_MAX).filter(q => q && typeof q === 'object').map(q => ({
+    p.nn = p.nn.slice(0, NN_BIG).filter(q => q && typeof q === 'object').map(q => ({ // (more than NN_MAX only arise where the world lets them: see mutateNN)
       b: clamp(Number.isFinite(q.b) ? q.b : 0, -2, 2), k: clamp(Number.isFinite(q.k) ? q.k : 1, 0.02, 1),
-      in: (Array.isArray(q.in) ? q.in : []).filter(e => Array.isArray(e) && nnValid(e[0]) && Number.isFinite(e[1])).slice(0, NN_IN).map(e => (Number.isFinite(e[2]) && e[2] !== 0 ? [e[0], clamp(e[1], -4, 4), clamp(e[2], -1, 1)] : [e[0], clamp(e[1], -4, 4)])), // (a third number: how fast this connection changes with use, in worlds where connections can)
-      m: q.m,
-      out: (Array.isArray(q.out) ? q.out : []).filter(e => Array.isArray(e) && NN_EFF_S.includes(e[0]) && Number.isFinite(e[1])).slice(0, NN_OUT).map(e => [e[0], clamp(e[1], -2, 2)]),
+      in: (Array.isArray(q.in) ? q.in : []).filter(e => Array.isArray(e) && nnValid(e[0]) && Number.isFinite(e[1])).slice(0, NN_IN).map(e => (Number.isFinite(e[3]) && e[3] !== 0 ? [e[0], clamp(e[1], -4, 4), Number.isFinite(e[2]) ? clamp(e[2], -1, 1) : 0, clamp(e[3], -1, 1)] /* (rewire: a fourth number, how the connection itself comes and goes with use) */ : Number.isFinite(e[2]) && e[2] !== 0 ? [e[0], clamp(e[1], -4, 4), clamp(e[2], -1, 1)] : [e[0], clamp(e[1], -4, 4)])), // (a third number: how fast this connection changes with use, in worlds where connections can)
+      m: q.m, u: q.u,
+      out: (Array.isArray(q.out) ? q.out : []).filter(e => Array.isArray(e) && (NN_EFF_S.includes(e[0]) || e[0] === 'S') && Number.isFinite(e[1])).slice(0, NN_OUT).map(e => [e[0], clamp(e[1], -2, 2)]),
       id: q.id
     }));
     { const seen = new Set(); let named = false; for (const q of p.nn) { if (Number.isInteger(q.id) && q.id >= 0 && q.id < 36 && !seen.has(q.id)) { seen.add(q.id); named = true; } else delete q.id; } if (named) nameNeurons(p); }
-    for (const q of p.nn) if (!(Number.isInteger(q.m) && q.m >= 0 && q.m < q.in.length)) delete q.m; // (which of its own inputs gates the changing of its connections; none: they change with use alone)
+    for (const q of p.nn) if (!(Number.isInteger(q.m) && q.m >= 0 && q.m < q.in.length)) delete q.m;
+    for (const q of p.nn) { if (Number.isFinite(q.u)) q.u = clamp(q.u, 0.02, 1); else delete q.u; } // (rewire: how active a neuron and a source must be together for their connection to count as used; absent = 0.15) // (which of its own inputs gates the changing of its connections; none: they change with use alone)
     if (!p.nn.length) delete p.nn;
   }
-  function mutateNN(p, r, s, L, S, t, W) {
+  function mutateNN(p, r, s, L, S, t, W, B, Y, Q) {
     if (t == null) t = s; // t: how often the wiring changes; s: how wide the steps are (the same number, unless the world keeps them as two genes)
-    const nn = p.nn || [], EFF = S ? NN_EFF_S : NN_EFF;
+    const nn = p.nn || [], EFF = Q ? (S ? NN_EFF_S : NN_EFF).concat('S') : S ? NN_EFF_S : NN_EFF; // (nest: Q) one more target: S, how hard the segment's gland secretes
     // (wire: W = { g, all }) a new reference is made to a neuron that exists: one of this part for `s` and `m`, one of any part for `p` and `k`
-    const src = W ? () => { if (r() < 0.6) { const pool = NN_POOL[(L ? 1 : 0) + (S ? 2 : 0)]; return pool[r.int(pool.length)]; } const kind = NN_REF[r.int(NN_REF.length)], from = kind === 's' || kind === 'm' ? nn.map(q => q.id) : W.all; if (!from.length) { const pool = NN_POOL[(L ? 1 : 0) + (S ? 2 : 0)]; return pool[r.int(pool.length)]; } return kind + NAME[from[r.int(from.length)]]; } : () => nnSource(r, L, S);
+    const src = W ? () => { if (r() < 0.6) { const pool = NN_POOL[(L ? 1 : 0) + (S ? 2 : 0)]; return pool[r.int(pool.length)]; } const kind = B ? NN_REF_B[r.int(NN_REF_B.length)] : NN_REF[r.int(NN_REF.length)], from = kind === 's' || kind === 'm' ? nn.map(q => q.id) : kind === 'r' ? W.root : W.all; /* (brain: B) also to the root's neurons and to a name over the whole body */ if (!from.length) { const pool = NN_POOL[(L ? 1 : 0) + (S ? 2 : 0)]; return pool[r.int(pool.length)]; } return kind + NAME[from[r.int(from.length)]]; } : () => nnSource(r, L, S);
     for (const q of nn) {
-      if (L) { for (const e of q.in) if (r() < 0.08) { const v = clamp((e[2] || 0) + r.gauss() * 0.15 * s, -1, 1); if (v !== 0) e[2] = v; else e.length = 2; } if (r() < 0.03 * t) { if (q.m == null && q.in.length) q.m = r.int(q.in.length); else delete q.m; } }
+      if (L) { for (const e of q.in) if (r() < 0.08) { const v = clamp((e[2] || 0) + r.gauss() * 0.15 * s, -1, 1); if (v !== 0) e[2] = v; else if (e.length > 3) e[2] = 0; else e.length = 2; } if (r() < 0.03 * t) { if (q.m == null && q.in.length) q.m = r.int(q.in.length); else delete q.m; } }
+      // (rewire: Y) the number that lets a connection wither or form drifts like the others; so does the neuron's threshold for "used"; and a neuron can gain a
+      // connection that is not there at birth and forms only if it is used
+      if (Y) { for (const e of q.in) if (r() < 0.08) { const v = clamp((e[3] || 0) + r.gauss() * 0.15 * s, -1, 1); if (v !== 0) { if (e[2] == null) e[2] = 0; e[3] = v; } else if (e.length > 3) { e.length = 3; if (!e[2]) e.length = 2; } }
+        if (r() < 0.05 * t) q.u = clamp((q.u == null ? 0.15 : q.u) + r.gauss() * 0.05 * s, 0.02, 1);
+        if (r() < 0.04 * t && q.in.length < NN_IN) q.in.push([src(), r.gauss(), 0, -(0.1 + 0.4 * r())]); }
       if (r() < 0.12) q.b += r.gauss() * 0.3 * s; if (r() < 0.12) q.k += r.gauss() * 0.07 * s;
       for (const e of q.in) if (r() < 0.12) e[1] += r.gauss() * 0.5 * s; for (const e of q.out) if (r() < 0.12) e[1] += r.gauss() * 0.3 * s;
       if (r() < 0.05 * t && q.in.length < NN_IN) q.in.push([src(), r.gauss()]);
@@ -242,7 +260,7 @@
       if (r() < 0.03 * t && q.out.length < NN_OUT) q.out.push([EFF[r.int(EFF.length)], r.gauss() * 0.5]);
       if (r() < 0.02 * t && q.out.length) q.out.splice(r.int(q.out.length), 1);
     }
-    if (r() < 0.04 * t && nn.length < NN_MAX) {
+    if (r() < 0.04 * t && nn.length < (B ? NN_BIG : NN_MAX)) {
       // a new neuron: half the time a copy of one that is there, with all its connections (it can then drift apart); otherwise a fresh one with a sense and an effect
       if (nn.length && r() < 0.5) { nn.push(copy(nn[r.int(nn.length)])); if (W) nn[nn.length - 1].id = freshName(W.g, { nn }, r); } else if (W) { const q = { b: 0, k: 1, in: [], out: [], id: freshName(W.g, { nn }, r) }; nn.push(q); q.in.push([src(), r.gauss()]); q.out.push([EFF[r.int(EFF.length)], r.gauss() * 0.5]); W.all.push(q.id); } else nn.push({ b: 0, k: 1, in: [[nnSource(r, L, S), r.gauss()]], out: [[EFF[r.int(EFF.length)], r.gauss() * 0.5]] });
     }
@@ -257,7 +275,7 @@
     if (g.root > i) g.root--;
   }
   // how far a part's numbers are from another's, as a share of each gene's range (0 = a perfect copy)
-  function divergence(a, b) { let d = 0, n = 0; for (const k in PART_FIELDS) { const [lo, hi, , kind, flag] = PART_FIELDS[k]; if (flag === 's' && a[k] === b[k]) continue; /* (genes of sound count only where they differ: the measure reads as before in worlds without sound) */ d += Math.abs(kind === 'a' ? wrapPi(a[k] - b[k]) / TAU : (a[k] - b[k]) / (hi - lo)); n++; } return d / n; }
+  function divergence(a, b) { let d = 0, n = 0; for (const k in PART_FIELDS) { const [lo, hi, , kind, flag] = PART_FIELDS[k]; if ((flag === 's' || flag === 'q' || flag === 'y') && a[k] === b[k]) continue; /* (genes of sound count only where they differ: the measure reads as before in worlds without sound) */ d += Math.abs(kind === 'a' ? wrapPi(a[k] - b[k]) / TAU : (a[k] - b[k]) / (hi - lo)); n++; } return d / n; }
 
   // strength: how wide the steps are, and — unless `structural` is given — also how often the plan of the body and the wiring change.
   function mutate(g0, r, strength, extra, structural) {
@@ -272,8 +290,15 @@
       }
     };
     for (const p of g.parts) num(p, PART_FIELDS);
-    if (extra === true || (extra && extra.includes('n'))) { let W = null; if (extra && extra !== true && extra.includes('w')) { for (const p of g.parts) nameNeurons(p); W = { g, all: g.parts.flatMap(p => (p.nn || []).map(q => q.id)) }; }
-      for (const p of g.parts) mutateNN(p, r, s, !!(extra && extra !== true && extra.includes('l')), !!(extra && extra !== true && extra.includes('s')), t, W); }
+    if (extra === true || (extra && extra.includes('n'))) { let W = null; if (extra && extra !== true && extra.includes('w')) { for (const p of g.parts) nameNeurons(p); W = { g, all: g.parts.flatMap(p => (p.nn || []).map(q => q.id)), root: ((g.parts[g.root] || {}).nn || []).map(q => q.id) }; }
+      const B = !!(W && extra.includes('b'));
+      for (const p of g.parts) mutateNN(p, r, s, !!(extra && extra !== true && extra.includes('l')), !!(extra && extra !== true && extra.includes('s')), t, W, B, !!(extra && extra !== true && extra.includes('y')), !!(extra && extra !== true && extra.includes('q')));
+      // (brain) a block of neurons is copied from one part into another, wiring and all: a circuit that works in one place can be tried in another, or doubled in the trunk
+      if (B && r() < 0.03 * t) { const from = g.parts.filter(p => p.nn && p.nn.length); if (from.length && g.parts.length > 1) { const src = from[r.int(from.length)]; let to = g.parts[r.int(g.parts.length)]; if (to === src) to = g.parts[(g.parts.indexOf(src) + 1) % g.parts.length];
+          const at = r.int(src.nn.length), n = 1 + r.int(src.nn.length - at), block = src.nn.slice(at, at + n).map(q => copy(q)), mine = to.nn || [], used = new Set(mine.map(q => q.id)), re = new Map();
+          for (const q of block) { if (mine.length >= NN_BIG) break; if (used.has(q.id)) { const id = freshName(g, { nn: mine }, r); re.set(q.id, id); q.id = id; } used.add(q.id); mine.push(q); W.all.push(q.id); }
+          if (re.size) for (const q of block) for (const e of q.in) if (e[0].length === 2 && (e[0][0] === 's' || e[0][0] === 'm') && re.has(NAME.indexOf(e[0][1]))) e[0] = e[0][0] + NAME[re.get(NAME.indexOf(e[0][1]))]; // (wiring inside the block follows the block)
+          if (mine.length) to.nn = mine; } } }
     for (const l of g.links) {
       num(l, LINK_FIELDS);
       if (r() < 0.14 * t) l.repeat += r() < 0.5 ? -1 : 1;
@@ -324,8 +349,8 @@
   // genes lie in a row and are cut at one place: one side comes from one parent, the rest from the other — neighbouring genes tend to stay
   // together, genes far apart are easily parted. A part's neurons go with the far end of the row. A shared rule is tuned as in one parent or
   // the other. The genes of the whole body are drawn one by one. A part or rule that the other genome lacks stays as it is.
-  function recombine(a, b, r, sound, cast, late) {
-    const g = copy(a), ids = g.parts.some(p => p.id != null) && b.parts.some(p => p.id != null), K = Object.keys(PART_FIELDS).filter(k => sound || PART_FIELDS[k][4] !== 's') /* (the genes of sound join the row only where sound exists: other worlds mix exactly as before) */, pb = new Map(), lb = new Map();
+  function recombine(a, b, r, sound, cast, late, nest, rew) {
+    const g = copy(a), ids = g.parts.some(p => p.id != null) && b.parts.some(p => p.id != null), K = Object.keys(PART_FIELDS).filter(k => (sound || PART_FIELDS[k][4] !== 's') && (nest || PART_FIELDS[k][4] !== 'q') && (rew || PART_FIELDS[k][4] !== 'y')) /* (the genes of sound, and of glands, join the row only where the world has them: other worlds mix exactly as before) */, pb = new Map(), lb = new Map();
     b.parts.forEach((p, i) => { if (!ids || p.id != null) pb.set(ids ? p.id : i, p); }); b.links.forEach((l, i) => { if (!ids || l.id != null) lb.set(ids ? l.id : i, l); });
     g.parts.forEach((p, i) => {
       const q = pb.get(ids ? p.id : i); if (!q) return;
@@ -369,6 +394,6 @@
     if (!Number.isFinite(g.odor)) { g.odor = 0.5; n++; } if (!Number.isFinite(g.birth)) { g.birth = 0.3; n++; }
     return n;
   }
-  A.genome = { BRAIN_IN, BRAIN_OUT, PART_FIELDS, LINK_FIELDS, MAX_PARTS, MAX_LINKS, STORE_PARTS, STORE_LINKS, complete, part, link, create, primordial, sanitize, mutate, crossover, recombine, chainScale, rng, copy, clamp, wrapPi, ensureIds, reach, zones, axisOf, splitZone, dropPart, divergence, nextOf, NN_MAX, NN_SENSE, NN_REF, NN_EFF };
+  A.genome = { BRAIN_IN, BRAIN_OUT, PART_FIELDS, LINK_FIELDS, MAX_PARTS, MAX_LINKS, STORE_PARTS, STORE_LINKS, complete, part, link, create, primordial, sanitize, mutate, crossover, recombine, chainScale, rng, copy, clamp, wrapPi, ensureIds, reach, zones, axisOf, splitZone, dropPart, divergence, nextOf, NN_MAX, NN_BIG, NN_FAR, NN_SENSE, NN_REF, NN_EFF };
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

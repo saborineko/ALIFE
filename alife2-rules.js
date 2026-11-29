@@ -15,7 +15,10 @@ const catalog=[
  ['nibble','粒を削って食べる'],['recycle','物質を水に戻す'],
  ['adhere','掴む・蓄えの染み出し','',['contact']],['mix','触れた相手と遺伝子が混ざる','',['contact']],
  ['soundWork','繊毛の音を仕事から決める','',['sound']],
- ['shore','なだらかな境界','',[],24],['wave','豊かさの波','',[],1200]
+ ['brain','神経系が身体と別に増え、遠くへつながる','b',['wire']],
+ ['rewire','使われ方で結合が細る・できる','y',['nerve2']],
+ ['nest','分泌した物質が水に残る','q'],
+ ['shore','なだらかな境界','',[],24],['wave','豊かさの波','',[],1200],['vents','栄養の湧き場（供給が場所に偏る）'],['still','混ざりにくい水','',[],25]
 ].map(([key,label,flag='',requires=[],on=1])=>Object.freeze({key,label,flag,requires:Object.freeze(requires),on,default:0}));
 function normalize(input={}){
  input=input||{};const out={};for(const r of catalog){const v=Number(input[r.key]);out[r.key]=r.on===1?(v?1:0):(Number.isFinite(v)?Math.max(0,Math.min(v,10000)):0);}

@@ -990,3 +990,324 @@ test('solid: a limb that was cut off is counted once, however often the body is 
   // as bodies were first built (without the rule) a segment eaten away stays, works and is paid for: unchanged
   { const { w, o, wiring0 } = cut(0); assert.strictEqual(o.b.segs.filter(q => q.gone).length, 0); assert.strictEqual(w.counts.cut || 0, 0); assert.ok(Math.abs(o.prof.wiring - wiring0) < 1e-12); }
 });
+
+test('the safety valve: a body whose numbers run away is taken out at once, and what broke is written down; the world goes on', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, swimmer = () => G.create({ parts: [G.part({ len: 0.8, r0: 0.4, r1: 0.4, muscle: 0, skin: 0.2, cilia: 0.8, mouth: 0.4, gut: 0.5, gonad: 0.3, nerve: 0.3, nC: 0.5, mCil: 0.5 })] });
+  const mk = () => { const w = new A.engine.World({ seed: 8, contact: 1, vision: 1 }); w.seedWith(G.primordial(8)); w.spawn(swimmer(), 60, 40, 1, null); for (let i = 0; i < 60; i++) w.step(); return w; };
+  // (the distances are chosen so that the test fails, and does not hang, on a version without the valve: beyond about 9e15 a search of the cells around a body
+  // never ends, because adding 1 to such a number changes nothing - that is the fault the valve is for)
+  for (const [name, spoil] of [['a huge speed', b => { for (let k = 0; k < b.np; k++) b.vx[k] = 3e7; }], ['far away', b => { for (let k = 0; k < b.np; k++) { b.x[k] += 1e6; b.ox[k] += 1e6; } }], ['not a number', b => { b.y[0] = NaN; }]]) {
+    const w = mk(), o = w.bodies.find(q => !q.passive && q.b.segs[0].cil); assert.ok(o, 'a body that swims by itself'); spoil(o.b); w.step();
+    assert.strictEqual(o.dead, 'broken', name + ': taken out in the same step'); assert.strictEqual(w.counts.broken, 1); assert.ok(!w.bodies.includes(o));
+    const f = w.faults[0]; assert.strictEqual(f.id, o.id); assert.strictEqual(f.how, name === 'not a number' ? 'not a number' : 'far outside the world'); assert.ok(f.g && f.g.parts.length && f.body.x.length === o.b.np && Array.isArray(f.near), 'the record holds the genome, the body as it was left, and who was near');
+    assert.ok(w.events.some(e => /物理の計算が破綻/.test(e.text) && e.id === o.id), 'and the world says so');
+    for (let i = 0; i < 90; i++) w.step(); assert.ok(w.bodies.length > 0 && w.bodies.every(q => Number.isFinite(q.cx) && q.cx >= -1 && q.cx <= w.W + 1), name + ': the others go on');
+    assert.strictEqual(w.census().unsound, 0); assert.strictEqual(w.census().broken, 1);
+    const back = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))); assert.strictEqual(back.faults.length, 1, 'the record is saved with the world'); assert.strictEqual(back.faults[0].id, o.id); }
+  // a healthy world never trips it, and writes no record
+  const w = mk(); for (let i = 0; i < 600; i++) w.step(); assert.strictEqual(w.counts.broken, 0); assert.strictEqual(w.faults, undefined); assert.strictEqual(JSON.parse(JSON.stringify(w.save())).faults, undefined);
+});
+
+test('the watch before the valve: a body an end of which moves at more than 60 a second is counted once and written down; nothing is done to it', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, swimmer = () => G.create({ parts: [G.part({ len: 0.8, r0: 0.4, r1: 0.4, muscle: 0, skin: 0.2, cilia: 0.8, mouth: 0.4, gut: 0.5, gonad: 0.3, nerve: 0.3, nC: 0.5, mCil: 0.5 })] });
+  const w = new A.engine.World({ seed: 8, contact: 1, vision: 1 }); w.seedWith(G.primordial(8)); const o = w.spawn(swimmer(), 60, 40, 1, null); for (let i = 0; i < 60; i++) w.step();
+  assert.strictEqual(w.counts.hasty, undefined); assert.strictEqual(w.nearFaults, undefined); assert.strictEqual(JSON.parse(JSON.stringify(w.save())).nearFaults, undefined, 'a healthy world writes nothing');
+  const twin = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))); // (the same world without the push: the watch must change nothing in it)
+  for (let k = 0; k < o.b.np; k++) o.b.vx[k] = 4000; w.step();
+  assert.ok(!o.dead && w.bodies.includes(o), 'the body stays'); assert.strictEqual(w.counts.hasty, 1); assert.strictEqual(w.counts.broken, 0);
+  const f = w.nearFaults[0]; assert.strictEqual(f.id, o.id); assert.strictEqual(f.kind, 'fast'); assert.ok(f.speed > 60 && f.g && f.g.parts.length && 'build' in f && f.massMin > 0); assert.ok(w.events.some(e => /不具合の前ぶれ/.test(e.text) && e.id === o.id));
+  for (let k = 0; k < o.b.np; k++) o.b.vx[k] = 5000; w.step(); assert.strictEqual(w.counts.hasty, 1, 'counted once a body'); assert.strictEqual(w.nearFaults.length, 1); assert.ok(w.nearFaults[0].speed >= f.speed, 'the record keeps the fastest');
+  const back = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))); assert.strictEqual(back.nearFaults.length, 1); assert.strictEqual(back.counts.hasty, 1); const ob = back.bodies.find(q => q.id === o.id); assert.ok(ob && ob.hasty > 60, 'and is not counted again after a reload');
+  for (let k = 0; k < ob.b.np; k++) ob.b.vx[k] = 5000; back.step(); assert.strictEqual(back.counts.hasty, 1);
+  // the fault record of the valve says which version of the program wrote it (null where the version is not loaded, as here)
+  for (let k = 0; k < o.b.np; k++) o.b.vx[k] = 3e7; w.step(); assert.strictEqual(o.dead, 'broken'); assert.ok('build' in w.faults[0]);
+  // and a world that is only watched goes exactly as an unwatched one would: the twin, stepped as far, is the same world as one stepped without ever being looked at
+  const plain = A.engine.World.restore(JSON.parse(JSON.stringify(twin.save()))); for (let i = 0; i < 90; i++) { twin.step(); plain.step(); } assert.strictEqual(JSON.stringify(twin.save().bodies.map(b => [b.id, b.x, b.y, b.E])), JSON.stringify(plain.save().bodies.map(b => [b.id, b.x, b.y, b.E])));
+});
+
+test('a segment eaten down to a sliver does not make the body run away: the water never takes more than the momentum that is left', () => {
+  // The fault of a user's world (v2.0.69, a body thrown out of the world at t = 5175): a chain of four segments whose last one had 6 % of its tissue left.
+  // The water's drag was limited to "the momentum of the end in one step", counted with the segment's whole mass; what was left weighed a few thousandths
+  // of that, so each step braked the end by hundreds of times its momentum and the speed grew. Here: the same kind of body, its last segment eaten down,
+  // and a push on the end. Before the correction the push of 10 on a sliver of 0.005 ended at tens of thousands of units a second.
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, chain = () => G.create({ parts: [G.part({ len: 2.9, r0: 0.2, r1: 0.9, muscle: 0.04, skin: 0.08, cilia: 0.1, beat: 1, mouth: 0.4, gut: 0.5, gonad: 0.26, nerve: 0.26, range: 0.6, amp: 0.07, store: 0.09, stiff: 0.35 })], links: [G.link({ from: 0, to: 0, sym: 'none', n: 1, repeat: 3, at: 0.77, angle: -0.09, scale: 0.78 })] });
+  for (const left of [0.2, 0.057, 0.02, 0.005, 0.001]) for (const push of [10, 300]) for (const along of [0, 1]) {
+    const w = new A.engine.World({ seed: 5, founders: 0, contact: 1, solid: 1, flow: 0, grainRate: 0, bottomRate: 0 }), o = w.spawn(chain(), 60, 40, 1, null), b = o.b, n = b.segs.length;
+    assert.ok(n >= 3 && !b.rigid, 'a jointed chain'); for (let i = 0; i < 30; i++) w.step();
+    o.hp = new Array(n).fill(1); o.hp[n - 1] = left; w.wound(o); assert.ok(Math.min(...Array.from(b.m)) < 0.6 * left * b.segs[n - 1].mass, 'the end weighs what is left of it');
+    const s = b.segs[n - 1], k = s.b; b.vx[k] += push * (along ? s.dx : -s.dy); b.vy[k] += push * (along ? s.dy : s.dx);
+    let top = 0; for (let i = 0; i < 90; i++) { if (o.hp && o.hp[n - 1] !== left && !o.dead) { o.hp[n - 1] = left; w.wound(o); } /* (it heals fast: kept eaten) */ w.step(); if (o.dead) break; for (let q = 0; q < b.np; q++) top = Math.max(top, Math.abs(b.vx[q]) + Math.abs(b.vy[q])); }
+    assert.ok(top < 60, 'left ' + left + ', push ' + push + (along ? ' along' : ' across') + ': the push dies away (fastest end after it: ' + top.toPrecision(3) + ')'); assert.strictEqual(w.counts.broken || 0, 0); assert.strictEqual(w.faults, undefined);
+  }
+  // a whole body is braked exactly as before: the limit only changes where tissue is missing
+  { const w = new A.engine.World({ seed: 5, founders: 0, contact: 1, solid: 1, flow: 0, grainRate: 0, bottomRate: 0 }), o = w.spawn(chain(), 60, 40, 1, null); for (let i = 0; i < 60; i++) w.step(); assert.ok(o.b.segs.every(q => q.left == null), 'no segment of an unwounded body carries a reduced mass'); }
+});
+
+test('a reloaded world goes on exactly as the world that was not reloaded, also where neurons read the bend of a moving joint', () => {
+  // (a neuron reads the bend its joint had before the last move; a reload used to hand it the bend the body was built with)
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, body = () => G.create({ parts: [G.part({ len: 2, r0: 0.5, r1: 0.5, gut: 0.4, store: 0.4, nerve: 0.5 }), G.part({ len: 1.2, r0: 0.25, r1: 0.2, muscle: 0.5, amp: 0.5, range: 0.9, nerve: 0.5, cilia: 0.6, nn: [{ b: 0, k: 0.6, in: [['j', 3]], out: [['C', 1.5], ['J', 0.5]] }] })],
+    links: [G.link({ from: 0, to: 1, sym: 'mirror', at: 0.5, off: 0.9, angle: 1.3, scale: 1, repeat: 1 }), G.link({ from: 1, to: 1, sym: 'none', at: 1, off: 0, angle: 0.2, scale: 0.9, repeat: 2 })] });
+  const w = new A.engine.World({ seed: 3, n: 0, nerve2: 1 }), o = w.spawn(body(), 40, 30, 1, null); for (let i = 0; i < 47; i++) w.step();
+  assert.ok(!o.b.rigid && o.b.segs.some(q => q.na && Math.abs(q.na[0]) > 0.01), 'the joints move and the neurons that read them are active');
+  const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), q = c.bodies[0], state = z => JSON.stringify([z.E, Array.from(z.b.x), Array.from(z.b.y), z.b.segs.map(s => [s.a, s.cd, s.theta, s.na ? Array.from(s.na) : 0])]);
+  assert.deepStrictEqual(q.b.segs.map(s => s.theta), o.b.segs.map(s => s.theta), 'the bend the neurons will read');
+  for (const n of [1, 30, 300]) { while (w.tick < 47 + n) { w.step(); c.step(); } assert.strictEqual(state(q), state(o), 'after ' + n + ' steps'); }
+});
+
+test('a crowded body that grows: parts of it that cannot be pushed apart make it tremble, not run away', () => {
+  // The fault of a long run of a user's world (v2.0.71, four bodies of one lineage thrown out of the world within 150 s): a plan of 51 short, fat segments
+  // on three kinds of part. While it grows, new segments a hundredth of a unit long appear among the others; its own parts push each other, the pushes turn
+  // small segments over, the joints' stops throw them back, and each part of a step added speed. The genome is the recorded one (tests/fixtures).
+  // Alone in the water, at the stage it had, it used to be gone in ten seconds.
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, d = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'crowded-body.json'), 'utf8')), body = () => G.create({ parts: d.parts.map(p => G.part(p)), links: d.links.map(l => G.link(l)), birth: d.birth, freq: d.freq });
+  const rules = A.rules.normalize(Object.fromEntries(A.rules.catalog.filter(r => !['wave', 'vents', 'still'].includes(r.key)).map(r => [r.key, r.on])));
+  for (const stage of [0.3, 0.46, 0.6]) { const w = new A.engine.World(Object.assign({}, rules, { seed: 11, map: 'coast', founders: 0 })), o = w.spawn(body(), 76.8, 100, stage, null);
+    assert.ok(!o.b.rigid && o.b.segs.length >= 20 && o.self && o.self.length > 200, 'a jointed body of many segments that can touch itself'); assert.ok(Math.min(...o.b.segs.map(q => q.len)) < 0.06, 'with segments that have only begun to grow');
+    let top = 0; for (let i = 0; i < 30 * 30; i++) { w.step(); if (o.dead) break; for (let k = 0; k < o.b.np; k++) top = Math.max(top, Math.hypot(o.b.vx[k], o.b.vy[k])); }
+    assert.notStrictEqual(o.dead, 'broken', 'from stage ' + stage + ': not thrown out of the world'); assert.strictEqual(w.counts.broken || 0, 0); assert.ok(top < 3 * A.physics.K.vmax, 'no particle gets far past the limit on its speed against the body (fastest: ' + top.toPrecision(3) + ')');
+    assert.ok(Math.abs(o.cx - 76.8) < 30 && Math.abs(o.cy - 100) < 30, 'and the body is still where a body can be');
+    assert.strictEqual(w.counts.hasty, undefined, 'no end was fast without the limit holding it'); if (w.counts.trembled) { const f = w.nearFaults[0]; assert.strictEqual(f.kind, 'held'); assert.strictEqual(f.id, o.id); assert.ok(o.capped > 0); } }
+});
+
+test('every rule of the catalog at once: a world reloaded at any moment is the same world, down to every saved number, 150 steps later', () => {
+  // Twice a new rule left something out of the save (the bend a neuron reads, a trace of matter), and the reloaded world went another way. The rules here are
+  // taken from the catalog itself, so a rule added later is in this test without anyone remembering to add it; and what is compared is the whole save, so a
+  // field added later is compared too. The bodies are a small zoo that makes the states a young world does not have: joints, wounds, neurons that have learnt
+  // and rewired, matter in the water, pads that hold, a voice.
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, rules = A.rules.normalize(Object.fromEntries(A.rules.catalog.map(r => [r.key, r.on])));
+  const zoo = [
+    G.create({ parts: [G.part({ len: 2.9, r0: 0.2, r1: 0.9, muscle: 0.04, skin: 0.08, cilia: 0.1, beat: 1, mouth: 0.4, gut: 0.5, gonad: 0.26, nerve: 0.26, range: 0.6, amp: 0.07, store: 0.09, stiff: 0.35 })], links: [G.link({ from: 0, to: 0, sym: 'none', n: 1, repeat: 3, at: 0.77, angle: -0.09, scale: 0.78 })] }),
+    G.create({ parts: [G.part({ len: 2, r0: 0.5, r1: 0.5, gut: 0.4, store: 0.4, nerve: 0.5, mouth: 0.3, cilia: 0.3, beat: 1 }), G.part({ len: 1.2, r0: 0.25, r1: 0.2, muscle: 0.5, amp: 0.5, range: 0.9, nerve: 0.5, cilia: 0.6, beat: 1, grip: 0.5, nLife: 0.5, nC: 1, sT: 1, mCil: 0.5, nn: [{ b: 0, k: 0.6, in: [['j', 3], ['t', 1, 0.5], ['c', 1, 0, 0.5]], out: [['C', 1.5], ['J', 0.5]] }] })], links: [G.link({ from: 0, to: 1, sym: 'mirror', at: 0.5, off: 0.9, angle: 1.3, scale: 1, repeat: 1 }), G.link({ from: 1, to: 1, sym: 'none', at: 1, off: 0, angle: 0.2, scale: 0.9, repeat: 2 })] }),
+    G.create({ parts: [G.part({ len: 1, r0: 0.5, r1: 0.5, skin: 0.1, cilia: 0.5, beat: 1, mouth: 0.4, gut: 0.5, gonad: 0.3, nerve: 0.4, gland: 0.3, mSec: 1, nB: 1, voice: 0.3, pitch: 0.4, mVoice: 1, ear: 0.3, hE: 1, eye: 0.2, vE: 1, sA: 1, sW: 1, mBite: -0.5 })] })];
+  const w = new A.engine.World(Object.assign({}, rules, { seed: 7, map: 'coast' })); w.seedWith(G.primordial(7)); for (let i = 0; i < 18; i++) w.spawn(G.copy(zoo[i % 3]), 60 + (i % 6) * 2.2, 60 + Math.floor(i / 6) * 2.5, 1, null);
+  for (const r of A.rules.catalog) assert.ok(w[r.key], 'the rule ' + r.key + ' is on');
+  for (let i = 0; i < 240; i++) w.step();
+  { const o = w.bodies.find(q => !q.b.rigid && q.b.segs.length >= 4); assert.ok(o, 'a jointed chain is alive'); if (!o.hp) o.hp = new Array(o.b.segs.length).fill(1); o.hp[o.b.segs.length - 1] = 0.3; w.wound(o); }
+  // a limb whose neurons are active is cut off (a limb that is gone computes nothing more; what its neurons held must not come back)
+  { const o = w.bodies.find(q => !q.b.rigid && q.b.segs.some((sg, i) => i > 0 && sg.na && sg.kids.length === 0 && Math.abs(sg.na[0]) > 0.01)); assert.ok(o, 'a body with an active neuron in a limb'); const i = o.b.segs.findIndex((sg, k) => k > 0 && sg.na && sg.kids.length === 0 && Math.abs(sg.na[0]) > 0.01);
+    if (!o.hp) o.hp = new Array(o.b.segs.length).fill(1); o.hp[i] = 0; w.wound(o); assert.ok(o.b.segs[i].gone, 'the limb is gone'); }
+  const has = (name, n) => assert.ok(n > 0, 'the zoo makes ' + name);
+  has('jointed bodies', w.bodies.filter(o => !o.b.rigid).length); has('wounded bodies', w.bodies.filter(o => o.hp && o.hp.some(h => h < 1)).length); has('neurons', w.bodies.filter(o => o.b.segs.some(q => q.na)).length);
+  has('learnt connections', w.bodies.filter(o => o.b.segs.some(q => q.nw && q.nw.some(x => x !== 0))).length); has('connections that come and go', w.bodies.filter(o => o.b.segs.some(q => q.nz || q.sz)).length);
+  has('matter in the water', Array.from(w.mat).filter(x => x > 0).length); has('vents', w.ventList.length); has('bodies that have sounded', w.bodies.filter(o => o.voN > 0).length); has('bodies that can touch themselves', w.bodies.filter(o => o.self).length); has('bodies that were held', w.bodies.filter(o => o.held != null).length); has('torn tissue', w.counts.torn);
+  for (const more of [0, 150, 300]) { for (let i = 0; i < (more ? 150 : 0); i++) w.step(); const at = w.tick, c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save())));
+    for (const n of [1, 150]) { while (w.tick < at + n) { w.step(); c.step(); } const a = JSON.parse(JSON.stringify(w.save())), b = JSON.parse(JSON.stringify(c.save())); // (after one step too: something that comes and goes every other step would be missed after an even number)
+      for (const k of Object.keys(a)) assert.strictEqual(JSON.stringify(b[k]), JSON.stringify(a[k]), 'reloaded at step ' + at + ': "' + k + '" of the save is the same ' + n + ' steps later'); assert.deepStrictEqual(Object.keys(b), Object.keys(a)); } }
+});
+
+test('the written past stays within limits: old extinct plans and old ancestors keep their numbers but not their genomes; nothing in the world itself changes', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, mk = () => { const w = new A.engine.World({ seed: 7 }); w.seedWith(G.primordial(7)); for (let i = 0; i < 90; i++) w.step(); return w; }, w = mk(), plain = mk();
+  // a long past, written in by hand: 500 extinct plans of 3 to 502 members, and a trunk of 300 dead ancestors under one living body (every fifth with a changed plan)
+  const g0 = w.bodies[0].g, kind = w.bodies[0].kind;
+  for (let i = 0; i < 500; i++) w.clades.set(900000 + i, { id: 900000 + i, from: 0, line: 1, kind, g: G.copy(g0), V: 1, born: -9000 + i, ended: -8000 + i, members: 3 + i, alive: 0, gen0: 1, genMax: 2, causes: {}, dead: 3 + i, eaten: 0, absorbed: 0, path: 0, lived: 0, kids: 0 });
+  const live = w.tree.get(w.bodies[0].id), root0 = live.parent; let child = live;
+  for (let i = 0; i < 300; i++) { const n = { id: 800000 + i, parent: null, line: live.line, gen: 0, born: -20000 - i * 10, died: -19990 - i * 10, cause: 'aged', kind, V: 1, hue: 1, kids: 1, changed: i % 5 === 0, g: Object.assign(G.copy(g0), { mutations: i }) }; w.tree.set(n.id, n); child.parent = n.id; child = n; }
+  w.thin();
+  const ended = [...w.clades.values()].filter(c => c.ended != null), kept = ended.filter(c => c.g);
+  assert.strictEqual(kept.length, 200); assert.strictEqual(w.genomesDropped, 300); assert.strictEqual(ended.filter(c => c.id >= 900000).length, 500, 'the numbers of every plan stay');
+  assert.ok(kept.some(c => c.members === 502) && kept.some(c => c.ended === -8000 + 499), 'the largest and the latest keep their genomes');
+  const trunk = [...w.tree.values()].filter(n => n.id >= 800000), withG = trunk.filter(n => n.g);
+  assert.ok(w.tree.get(800299).g, 'the one that began the line keeps its genome'); assert.strictEqual(withG.filter(n => n.changed && n.id !== 800299).length, 59 + (800299 % 5 === 0 ? 0 : 1), 'of the old ancestors whose plan changed, the latest sixty');
+  assert.ok(trunk.filter(n => !n.changed && n.id !== 800299).every(n => n.g === null && typeof n.mut === 'number'), 'the others keep the count of their mutations, not the genome');
+  assert.ok(w.bodies.every(o => w.tree.get(o.id).g === o.g), 'the living keep theirs');
+  // the world itself: the same with the long past cut down as without any past written in; and it saves and reloads
+  const state = z => JSON.stringify([z.t, z.rand.state(), z.bodies.map(o => [o.id, o.cx, o.cy, o.E, o.stage]), z.food.length, Array.from(z.nut).slice(0, 50)]);
+  const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))); for (let i = 0; i < 900; i++) { w.step(); plain.step(); c.step(); }
+  assert.strictEqual(state(w), state(plain)); assert.strictEqual(state(c), state(plain)); assert.strictEqual(w.ancestors(w.bodies[0].id).filter(n => !n.g).length > 0, true);
+  // limits set very high keep everything
+  const all = mk(); Object.assign(all, { recordPlans: 1e9, recordAge: 1e12, recordSteps: 1e9 }); for (let i = 0; i < 300; i++) all.clades.set(900000 + i, { id: 900000 + i, kind, g: G.copy(g0), born: 0, ended: 1, members: 5, alive: 0, causes: {} }); all.thin(); assert.strictEqual([...all.clades.values()].filter(c => c.g && c.id >= 900000).length, 300);
+});
+
+test('brain: neurons can be wired to the root segment and to a name over the whole body; reach costs upkeep by distance; a part can hold 16 neurons; off by default', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, N = A.neural;
+  // a chain of four segments: a trunk with cilia and neuron "0", two middle segments without neurons, a tip with neuron "1" that tastes
+  const chain = (ref, w) => G.create({ parts: [G.part({ len: 1.2, r0: 0.5, r1: 0.45, cilia: 0.5, beat: -1, nerve: 0.5, gut: 0.5, mouth: 0.3, nn: [{ id: 0, b: 0, k: 1, in: [[ref, w == null ? 3 : w]], out: [['C', 1]] }] }), G.part({ len: 0.8, r0: 0.3, r1: 0.3, nerve: 0 }), G.part({ len: 0.6, r0: 0.25, r1: 0.2, nerve: 0.5, nn: [{ id: 1, b: 0, k: 1, in: [['c', 3]], out: [] }] })],
+    links: [G.link({ from: 0, to: 1, at: 1, off: 0, angle: 0, scale: 1, repeat: 1 }), G.link({ from: 1, to: 1, at: 1, off: 0, angle: 0, scale: 1, repeat: 1 }), G.link({ from: 1, to: 2, at: 1, off: 0, angle: 0, scale: 1, repeat: 1, lo: 0.6, hi: 1 })] });
+  const corr = (x, y) => { const n = x.length, mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; } return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0; };
+  // up: the trunk's cilia follow what the tip tastes only through the body-wide reading (d); the neighbour readings (children, parent, own segment) find nothing three segments away
+  const up = ref => { const b = P.build(develop(chain(ref))), tip = b.segs.length - 1, taste = new Float64Array(b.segs.length).fill(0.5), xs = [], ys = []; assert.strictEqual(b.segs.length, 4);
+    for (let i = 0; i < 600; i++) { taste[tip] = 0.5 + 0.45 * Math.sin(i / 25); N.local(b, taste, 0, null, null, false, false); if (i > 60) { xs.push(taste[tip]); ys.push(b.segs[0].cd); } } return corr(xs, ys); };
+  assert.ok(up('d1') > 0.9, 'd reaches: ' + up('d1')); for (const ref of ['k1', 's1', 'p1']) assert.strictEqual(up(ref), 0, ref);
+  // down: the tip's cilia follow what the trunk tastes through the reading of the root (r), not through the reading of the parent
+  const down = ref => { const g = chain('c'); g.parts[2].cilia = 0.5; g.parts[2].nn = [{ id: 1, b: 0, k: 1, in: [[ref, 3]], out: [['C', 1]] }]; const b = P.build(develop(g)), tip = b.segs.length - 1, taste = new Float64Array(b.segs.length).fill(0.5), xs = [], ys = [];
+    for (let i = 0; i < 600; i++) { taste[0] = 0.5 + 0.45 * Math.sin(i / 25); N.local(b, taste, 0, null, null, false, false); if (i > 60) { xs.push(taste[0]); ys.push(b.segs[tip].cd); } } return corr(xs, ys); };
+  assert.ok(down('r0') > 0.9); assert.strictEqual(down('p0'), 0);
+  // a neuron does not hear itself through d: alone with its name, it reads nothing
+  { const g = chain('d0'); const b = P.build(develop(g)), taste = new Float64Array(4).fill(0.9); for (let i = 0; i < 50; i++) N.local(b, taste, 0, null, null, false, false); assert.strictEqual(b.segs[0].na[0], 0); }
+  // reach costs: half the connection's strength per segment of distance (to the root: the segment's depth; to a name over the body: its depth and the body's mean depth)
+  const pw = g => A.organs.profile(develop(g)).wiring, C = A.organs.C; assert.ok(Math.abs(pw(chain('d1')) - pw(chain('s1')) - C.far * 3 * 1.5) < 1e-12, 'trunk, d, strength 3, mean depth 1.5');
+  { const g1 = chain('c'), g2 = chain('c'); g1.parts[2].nn = [{ id: 1, b: 0, k: 1, in: [['r0', 2]], out: [] }]; g2.parts[2].nn = [{ id: 1, b: 0, k: 1, in: [['s0', 2]], out: [] }]; assert.ok(Math.abs(pw(g1) - pw(g2) - C.far * 2 * 3) < 1e-12, 'tip, r, strength 2, depth 3'); }
+  assert.strictEqual(pw(chain('s1')), pw(chain('k1')), 'neighbour connections cost what they did');
+  // mutation: more than four neurons, far connections and copied blocks only where the world has the rule (and names: without names the rule does nothing)
+  const count = flags => { let m = chain('s1'), big = 0, far = 0; const r = G.rng(11); for (let i = 0; i < 300; i++) { m = G.mutate(m, r, 1, flags); if (m.parts.some(p => p.nn && p.nn.length > G.NN_MAX)) big++; if (m.parts.some(p => (p.nn || []).some(q => q.in.some(e => e[0].length === 2 && G.NN_FAR.includes(e[0][0]))))) far++; assert.ok(m.parts.every(p => !p.nn || p.nn.length <= G.NN_BIG)); } return [big, far]; };
+  assert.deepStrictEqual(count('nw'), [0, 0]); assert.deepStrictEqual(count('nb'), [0, 0]); const on = count('nwb'); assert.ok(on[0] > 50 && on[1] > 50, on.join());
+  // a genome with far connections and many neurons survives sanitising, copying and a world's save and reload; the rule is off by default and asks for names
+  const big = chain('d1'); big.parts[0].nn = Array.from({ length: 12 }, (_, i) => ({ id: i === 1 ? 20 : i, b: 0, k: 1, in: [['d1', 1], ['r0', 0.5]], out: i ? [] : [['C', 1]] })); assert.strictEqual(G.sanitize(G.copy(big)).parts[0].nn.length, 12);
+  assert.strictEqual(new A.engine.World({ seed: 1 }).brain, 0); assert.deepStrictEqual([A.rules.normalize({ brain: 1 }).wire, A.rules.normalize({ brain: 1 }).nerve2], [1, 1]);
+  const w = new A.engine.World({ seed: 5, founders: 0, cap: 0, nerve2: 1, wire: 1, brain: 1 }); w.spawn(G.copy(big), 60, 40, 1, null); for (let i = 0; i < 200; i++) w.step();
+  const w2 = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))); for (let i = 0; i < 200; i++) { w.step(); w2.step(); } const sig = x => JSON.stringify(x.bodies.map(q => [q.cx, q.cy, q.E, q.b.segs.map(s => (s.na ? Array.from(s.na) : null))])); assert.strictEqual(sig(w2), sig(w)); assert.ok(w.bodies[0].b.segs[0].na.length === 12);
+});
+
+test('rewire: a connection withers while it is not used and forms while it is, at a heritable speed; the body pays only for what is there; the same genome wires differently in different lives; off by default', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, N = A.neural, C = A.organs.C, dt = 1 / 30;
+  // one segment, one neuron that drives the cilia; its connections are given in each case
+  const one = ins => G.create({ parts: [G.part({ len: 1.2, r0: 0.5, r1: 0.45, cilia: 0.5, beat: -1, nerve: 0.5, gut: 0.5, mouth: 0.3, nn: [{ id: 0, b: 0, k: 1, in: ins, out: [['C', 1]] }] })], links: [] });
+  const live = (g, taste, secs, rew) => { const b = P.build(develop(g)), t = new Float64Array(1); for (let i = 0; i < secs * 30; i++) { t[0] = taste(i / 30); N.local(b, t, 0.6, null, null, false, true, 0, false, rew == null ? dt : rew); } return b; };
+  const wave = s => 0.5 + 0.45 * Math.sin(s * 1.2), flat = () => 0.5, pw = g => A.organs.profile(develop(g)).wiring;
+  // born present (+0.5): the taste connection, used, stays; the touch connection, never used (nothing touches), is gone after 200 s, and the wiring paid for shrinks by its share
+  { const g = one([['c', 3, 0, 0.5], ['t', 2, 0, 0.5]]), b = live(g, wave, 200), z = b.segs[0].nz; assert.ok(z[0] > 0.8 && z[1] < 0.1, Array.from(z).join());
+    assert.ok(Math.abs(b.wd - N.REW.share * (3 * (z[0] - 1) + 2 * (z[1] - 1))) < 1e-9, 'what it now pays less'); assert.ok(pw(g) + b.wd < pw(g) - 1.7);
+    // the same genome in water that never changes: the taste connection is not used either, and goes
+    const still = live(g, flat, 200); assert.ok(still.segs[0].nz[0] < 0.1 && z[0] - still.segs[0].nz[0] > 0.3, 'two lives, two circuits'); }
+  // not there at birth (-0.5): costs a tenth of its strength until it forms; forms from a source that is active with the neuron (hunger), not from a silent one (touch)
+  { const g = one([['c', 3], ['h', 2, 0, -0.5], ['t', 2, 0, -0.5]]), b0 = live(g, wave, 0.1), b = live(g, wave, 100), z = b.segs[0].nz; assert.ok(b0.segs[0].nz[1] < 0.02 && b0.segs[0].nz[0] === 1); assert.ok(z[1] > 0.8 && z[2] < 0.05, Array.from(z).join());
+    assert.ok(Math.abs(pw(g) - (pw(one([['c', 3], ['h', 2], ['t', 2]])) - 2 * N.REW.share * 2 + 2 * N.REW.gene * 0.5)) < 1e-12, 'static cost: the share that is only paid once formed is left out, the ability itself is charged'); assert.ok(b.wd > 1.5); }
+  // a connection that is not there carries nothing: with the taste connection withered, the neuron no longer follows the water
+  { const g = one([['c', 3, 0, 1]]), b = live(g, flat, 300), t = new Float64Array(1); let lo = 9, hi = -9; assert.ok(b.segs[0].nz[0] < 0.01); for (let i = 0; i < 60; i++) { t[0] = wave(i / 30); N.local(b, t, 0.6, null, null, false, true, 0, false, 0.000001); lo = Math.min(lo, b.segs[0].na[0]); hi = Math.max(hi, b.segs[0].na[0]); } assert.ok(hi - lo < 0.05, 'deaf to it: ' + (hi - lo)); }
+  // without the rule (no time passed to the rule): the genes do nothing, every connection is there in full, nothing is tracked
+  { const b = live(one([['c', 3, 0, 0.5], ['t', 2, 0, -0.5]]), wave, 20, 0); assert.strictEqual(b.segs[0].nz, undefined); assert.strictEqual(b.wd, undefined); }
+  // in a world: the upkeep really paid is lower by what has withered; the state survives save and reload exactly, and growth; off by default
+  const spend = (ins, rewire) => { const w = new A.engine.World({ seed: 5, founders: 0, cap: 0, nerve2: 1, contact: 1, rewire, audit: 1 }), o = w.spawn(one(ins), 60, 40, 1, null); o.E = o.prof.Emax; for (let i = 0; i < 9000; i++) w.step(); return { w, basal: w.ledger.basal }; };
+  const fixed = spend([['c', 3], ['t', 2]], 1), goes = spend([['c', 3], ['t', 2, 0, 0.5]], 1), off = spend([['c', 3], ['t', 2, 0, 0.5]], 0);
+  assert.ok(fixed.basal - goes.basal > C.synapse * (0.9 * 2 * 200 - 0.1 * 300) && fixed.basal - goes.basal < C.synapse * 0.9 * 2 * 300, 'saved: ' + (fixed.basal - goes.basal)); assert.ok(off.basal > fixed.basal, 'where the rule is off the gene only costs');
+  assert.strictEqual(new A.engine.World({ seed: 1 }).rewire, 0); assert.strictEqual(A.rules.normalize({ rewire: 1 }).nerve2, 1);
+  const w = goes.w, w2 = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), nz = x => JSON.stringify(x.bodies.map(q => [q.E, q.b.segs.map(s => (s.nz ? Array.from(s.nz) : null))])); assert.strictEqual(nz(w2), nz(w)); for (let i = 0; i < 300; i++) { w.step(); w2.step(); } assert.strictEqual(nz(w2), nz(w));
+  { const k = new A.engine.World({ seed: 5, founders: 0, cap: 0, nerve2: 1, contact: 1, rewire: 1, carry: 1 }), o = k.spawn(one([['c', 3], ['t', 2, 0, 0.5]]), 60, 40, 0.6, null); for (let i = 0; i < 3000; i++) k.step(); const before = Array.from(o.b.segs[0].nz); assert.ok(before[1] < 0.2); o.stage = Math.min(1, o.stage + 0.1); k.form(o, o.cx, o.cy, 0); assert.deepStrictEqual(Array.from(o.b.segs[0].nz), before, 'what a body has wired stays through growth'); }
+  // mutation gives the genes only where the world has the rule
+  const count = flags => { let m = one([['c', 3], ['t', 2]]), n = 0; const r = G.rng(11); for (let i = 0; i < 200; i++) { m = G.mutate(m, r, 1, flags); if (m.parts.some(p => (p.nn || []).some(q => q.u != null || q.in.some(e => e[3])))) n++; } return n; };
+  assert.strictEqual(count('nwl'), 0); assert.ok(count('nwy') > 100);
+});
+
+test('nest: a gland lays matter into the water when its circuit drives it and the body pays for it; matter stays, fades slowly, calms the water and catches drifting grains; off by default', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, C = A.organs.C;
+  // the primordial blob with a gland and a resting signal; `sec` = how hard that signal drives the gland
+  const body = (sec, gland) => { const g = G.primordial(1); Object.assign(g.parts[0], { gland: gland == null ? 0.3 : gland, nerve: 0.3, nB: 1, mSec: sec }); return G.sanitize(g); };
+  const world = (o, g) => { const w = new A.engine.World(Object.assign({ seed: 1, founders: 0, cap: 0, audit: 1 }, o)), b = g ? w.spawn(g, 60, 40, 1, null) : null; return { w, b }; }, total = w => w.mat.reduce((a, b) => a + b, 0);
+  // it secretes as hard as it is driven, the matter is in the water, and every unit was paid for; a gland nobody drives lays nothing but still costs upkeep
+  { const { w, b } = world({ nest: 1 }, body(1)); for (let i = 0; i < 900; i++) w.step(); const se = b.b.segs[0].se, rate = C.secrete * b.prof.V * 0.3 * se; assert.ok(Math.abs(se - Math.tanh(1)) < 0.01, 'driven by its resting signal: ' + se);
+    assert.ok(Math.abs(b.secreted - rate * 30) < 0.02 * rate * 30, b.secreted + ' vs ' + rate * 30); assert.ok(Math.abs(w.ledger.secreted - b.secreted) < 1e-9 && Math.abs(w.counts.secreted - b.secreted) < 1e-9);
+    assert.ok(total(w) > 0.97 * b.secreted / C.matter && total(w) <= b.secreted / C.matter + 1e-6, 'the matter laid, less what has faded: ' + total(w));
+    const idle = world({ nest: 1 }, body(0)); for (let i = 0; i < 900; i++) idle.w.step(); assert.strictEqual(total(idle.w), 0); assert.strictEqual(idle.b.secreted, undefined);
+    assert.ok(Math.abs(A.organs.profile(develop(body(0))).basal - A.organs.profile(develop(body(0, 0))).basal - C.upkeep.gland * 0.3 * b.prof.V) < 1e-9, 'gland tissue costs upkeep'); }
+  // without the rule: the same genome lays nothing and nothing is tracked; the rule is off by default; a body that cannot move still runs its circuit where it has a gland to drive
+  { const { w, b } = world({}, body(1)); for (let i = 0; i < 300; i++) w.step(); assert.strictEqual(w.mat, undefined); assert.strictEqual(b.secreted, undefined); assert.strictEqual(b.passive, true); assert.strictEqual(new A.engine.World({ seed: 1 }).nest, 0);
+    assert.strictEqual(world({ nest: 1 }, body(1)).b.passive, false); assert.strictEqual(world({ nest: 1 }, body(1, 0)).b.passive, true); }
+  // matter outlives its maker and fades by half in matHalf seconds
+  { const { w, b } = world({ nest: 1, matHalf: 20 }, body(1)); for (let i = 0; i < 600; i++) w.step(); b.dead = 'aged'; w.step(); assert.strictEqual(w.bodies.length, 0); const m0 = total(w); assert.ok(m0 > 0.05); for (let i = 0; i < 600; i++) w.step(); assert.ok(Math.abs(total(w) / m0 - 0.5) < 0.03, 'half after 20 s: ' + total(w) / m0); }
+  // water with matter in it moves less: the current is divided by 1 + matter / matCalm, exactly, and so is what carries a body
+  { const a = world({ nest: 1 }).w, b = world({ nest: 1 }).w, ci = b.cellAt(60, 30); b.mat[ci] = 3; b.stepMatter(0); for (let i = 0; i < 40; i++) { a.step(); b.step(); } const fa = a.flowAt(60, 30), fb = b.flowAt(60, 30), k = 1 / (1 + b.mat[ci] / b.matCalm);
+    assert.ok(Math.abs(fa[0]) > 1e-3); assert.ok(Math.abs(fb[0] - fa[0] * k) < 1e-6 && Math.abs(fb[1] - fa[1] * k) < 1e-6, fb + ' vs ' + fa); assert.deepStrictEqual(a.flowAt(20, 30), b.flowAt(20, 30), 'elsewhere the water is as it was'); }
+  // drifting grains catch in it: after two minutes, a band of matter holds several times the grains of the same band without
+  { const band = w => { let n = 0; for (const f of w.food) if (f.e > 0 && f.x >= 40 && f.x < 80 && f.y >= 20 && f.y < 44) n++; return n; }, a = world({ nest: 1 }).w, b = world({ nest: 1 }).w;
+    for (let i = 0; i < b.mat.length; i++) { const x = (i % b.cols + 0.5) * b.cell, y = (Math.floor(i / b.cols) + 0.5) * b.cell; if (x >= 40 && x < 80 && y >= 20 && y < 44) b.mat[i] = 4; } b.stepMatter(0);
+    for (let i = 0; i < 3600; i++) { a.step(); b.step(); } assert.ok(band(b) > 1.5 * band(a) + 3, 'grains in the band: ' + band(b) + ' with matter, ' + band(a) + ' without'); }
+  // matter holds a body against the current, more strongly than it calms the water: the same body, 20 s, in a cell with matter and in one without
+  { const drift = m => { const { w, b } = world({ nest: 1 }, body(0)); if (m) { for (let i = 0; i < w.mat.length; i++) w.mat[i] = m; w.stepMatter(0); } const x0 = b.cx, y0 = b.cy; for (let i = 0; i < 600; i++) w.step(); return Math.hypot(b.cx - x0, b.cy - y0); };
+    const free = drift(0), held = drift(1), k = 1 / ((1 + 1 / 1) * (1 + 1 / 0.1)); assert.ok(free > 0.5, 'it drifts: ' + free); assert.ok(held < 0.12 * free && held > 0.2 * k * free, 'held: ' + held + ' against ' + free + ' (the current on it is ' + k.toFixed(3) + ' of what it was)'); }
+  // a grain that runs out its time in matter rots into the water there, the more matter the larger the share; outside matter it is lost as before; the ledger shows both
+  { const { w } = world({ nest: 1 }); for (let i = 0; i < 30; i++) w.step(); const ci = w.cellAt(60, 30), cj = w.cellAt(20, 30); w.mat[ci] = 3; w.stepMatter(0); w.food.length = 0; w.addFood(60, 30, 0.3, 2, true, 0.5); w.addFood(20, 30, 0.3, 2, true, 0.5);
+    const n0 = [w.nut[ci], w.nut[cj]]; for (const k in w.ledger) w.ledger[k] = 0; for (let i = 0; i < 31; i++) w.step(); const gain = w.nut[ci] - n0[0], other = w.nut[cj] - n0[1];
+    const m1 = 3 * Math.pow(0.5, 1 / w.matHalf), share = 2 * m1 / (m1 + 1); /* (the matter had faded for one second when the grain ran out) */ assert.ok(Math.abs(w.counts.composted - share) < 1e-5, 'about three quarters of it at matter 3: ' + w.counts.composted); assert.ok(gain > other + 0.3, 'the water there is richer for it (and it spreads to the cells around, as dissolved food does): ' + gain + ' against ' + other);
+    assert.ok(Math.abs(w.ledger.composted - share) < 1e-5 && Math.abs(w.ledger.expire - (4 - share)) < 1e-5 && w.ledger.recycled >= share - 1e-5, JSON.stringify([w.ledger.composted, w.ledger.expire, w.ledger.recycled])); }
+  // water with matter in it mixes less: a rich cell inside matter keeps its dissolved food longer than the same cell in open water; mixing itself neither makes nor loses any
+  { const keep = m => { const { w } = world({ nest: 1, nutrientRegrow: 0 }); const ci = w.cellAt(60, 30); if (m) { for (let i = 0; i < w.mat.length; i++) { const x = (i % w.cols + 0.5) * w.cell, y = (Math.floor(i / w.cols) + 0.5) * w.cell; if (Math.abs(x - 60) < 6 && Math.abs(y - 30) < 6) w.mat[i] = m; } w.stepMatter(0); }
+      w.nut.fill(0.3); w.nut[ci] = 1; const total = w.nut.reduce((a, b) => a + b, 0); for (let i = 0; i < 150; i++) { w.food.length = 0; w.step(); } return { left: w.nut[ci] - 0.3, drift: Math.abs(w.nut.reduce((a, b) => a + b, 0) - total) }; };
+    const open = keep(0), mat = keep(4); assert.ok(open.left < 0.12, 'in open water it is gone in 5 s: ' + open.left); assert.ok(mat.left > 2 * open.left && mat.left > 0.15, 'in matter it stays: ' + mat.left + ' against ' + open.left); assert.ok(open.drift < 1e-3 && mat.drift < 1e-3, 'nothing made or lost: ' + open.drift + ' ' + mat.drift); }
+  // saved and reloaded, the world goes on exactly as it was going
+  { const { w } = world({ nest: 1 }, body(1)); for (let i = 0; i < 917; i++) w.step(); const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), sig = x => JSON.stringify([Array.from(x.mat), Array.from(x.calm), x.bodies.map(o => [o.cx, o.cy, o.E, o.secreted]), x.food.length, x.rand.state()]); assert.strictEqual(sig(c), sig(w)); for (let i = 0; i < 600; i++) { w.step(); c.step(); } assert.strictEqual(sig(c), sig(w)); }
+  // ... also where a gland is driven so weakly that a cell holds only a trace of matter, below what the next fading step keeps (a reload used to drop the trace at once,
+  // and the grains passing through that cell then drew one random number fewer each than in the world that was not reloaded)
+  { const { w } = world({ nest: 1 }, body(0.00005)); for (let i = 0; i < 917; i++) w.step(); const trace = Array.from(w.mat).filter(v => v > 0 && v < 1e-6).length; assert.ok(trace > 0, 'a cell with a trace of matter');
+    const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), sig = x => JSON.stringify([Array.from(x.mat), x.bodies.map(o => [o.cx, o.cy, o.E]), x.food.length, x.rand.state()]); assert.strictEqual(sig(c), sig(w)); for (let i = 0; i < 90; i++) { w.step(); c.step(); } assert.strictEqual(sig(c), sig(w)); }
+  // the energy ledger still balances with matter being made
+  { const { w } = world({ nest: 1 }, body(1)); for (const k in w.ledger) w.ledger[k] = 0; const s0 = w.stored(); for (let i = 0; i < 1500; i++) w.step(); const L = w.ledger, IN = ['rain', 'regrow', 'placed', 'mutation', 'recycled', 'arrived'], inflow = IN.reduce((x, k) => x + (L[k] || 0), 0), out = Object.keys(L).filter(k => !IN.includes(k)).reduce((x, k) => x + L[k], 0); assert.ok(L.secreted > 0.1); assert.ok(Math.abs((w.stored() - s0) - (inflow - out)) < 1e-6 * Math.max(1, inflow)); }
+  // mutation gives glands, their drive and the neurons' new target only where the world has the rule
+  const count = flags => { let m = G.primordial(3), n = 0; const r = G.rng(7); for (let i = 0; i < 300; i++) { m = G.mutate(m, r, 1, flags); if (m.parts.some(p => (p.gland || 0) > 0 || (p.mSec || 0) !== 0 || (p.nn || []).some(q => q.out.some(e => e[0] === 'S')))) n++; } return n; };
+  assert.strictEqual(count('xvgcn'), 0); assert.ok(count('xvgcnq') > 100);
+  // where genomes mix: the genes of glands join the row of genes that is cut only in worlds with the rule, so every other world draws the same cuts as before
+  // (adding two genes to the row once shifted every cut in worlds that mix genomes; the six-world state check caught it)
+  { const a = body(1), b = body(0, 0), kids = nest => { let moved = 0; for (let k = 0; k < 60; k++) { const c = G.recombine(a, b, G.rng(100 + k), false, false, false, nest); if (c.parts[0].gland !== a.parts[0].gland || c.parts[0].mSec !== a.parts[0].mSec) moved++; } return moved; };
+    assert.strictEqual(kids(false), 0, 'without the rule the mother keeps her gland genes'); assert.ok(kids(true) > 5, 'with it they mix like any other gene');
+    const row = f => Object.keys(G.PART_FIELDS).filter(k => !f.includes(G.PART_FIELDS[k][4])).length; assert.strictEqual(row(['s', 'q', 'y']), 45, 'the row that worlds without sound, glands and rewiring cut has the length it had'); }
+});
+
+test('vents: the water regains its dissolved food fast in a few small places and slowly elsewhere, the same capacity over the whole; vents close and open elsewhere; off by default', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const mk = o => new A.engine.World(Object.assign({ seed: 2, founders: 0, cap: 0, audit: 1 }, o));
+  // off by default, and then nothing of it exists; the catalogue lists it as a kind of water, without a gene flag
+  { const w = mk({}); assert.strictEqual(w.vents, 0); assert.strictEqual(w.ventList, undefined); const r = A.rules.catalog.find(q => q.key === 'vents'); assert.ok(r && r.flag === '' && r.requires.length === 0); }
+  // one vent per ventArea of water; the factor on regrowth is ventLean outside and, inside the discs, as much more as keeps the mean over the water near 1
+  { const w = mk({ map: 'coast', vents: 1 }); assert.strictEqual(w.ventList.length, 8); for (let i = 0; i < 1200; i++) w.step(); /* (every vent fully open: the first ones are given an age when the world starts, but a vent may be fading) */
+    for (const v of w.ventList) { v.born = w.t - 100; v.until = w.t + 100; } const f = w.ventField(); let sum = 0, rich = 0, mx = 0; for (const v of f) { sum += v; if (v > w.ventLean) rich++; if (v > mx) mx = v; }
+    assert.ok(Math.abs(sum / f.length - 1) < 0.12, 'mean factor ' + sum / f.length); assert.ok(mx > 15 && rich > 60 && rich < 140, mx + ' in ' + rich + ' cells'); assert.ok(Array.from(f).every(v => v === w.ventLean || Math.abs(v - mx) < 1e-6));
+    // a fading vent is in between; a closed one is replaced by another somewhere else, and the count stays
+    const v0 = w.ventList[0], at = [v0.x, v0.y]; v0.until = w.t + 15; const half = w.ventField()[w.cellAt(v0.x, v0.y)]; assert.ok(half > w.ventLean + 1 && half < mx - 1, 'half open: ' + half); v0.until = w.t - 1; w.ventField(); assert.strictEqual(w.ventList.length, 8); assert.ok(w.ventList[0].x !== at[0] && w.ventList[0].born === w.t && w.ventList[0].until > w.t + 0.7 * w.ventLife); }
+  // what it does to the water: drained to the same level everywhere, a cell in a vent is well above the rest while a cell far from any vent has regained half as much as it would without vents
+  { const drained = o => { const w = mk(Object.assign({ map: 'coast' }, o)); for (let i = 0; i < 60; i++) w.step(); if (w.ventList) for (const v of w.ventList) { v.born = w.t - 100; v.until = w.t + 1e6; } w.nut.fill(0.2); for (let i = 0; i < 600; i++) w.step(); return w; }, a = drained({ vents: 1 }), b = drained({});
+    const far = (() => { let best = 0, bi = 0; for (let i = 0; i < a.nut.length; i++) { const d = a.ventDist((i % a.cols + 0.5) * a.cell, (Math.floor(i / a.cols) + 0.5) * a.cell); if (d > best && a.hRegrow[i] > 0.9) { best = d; bi = i; } } return bi; })(), v = a.ventList[0], vi = a.cellAt(v.x, v.y);
+    assert.ok(a.nut[vi] > a.nut[far] + 0.25 && a.nut[vi] > b.nut[vi] + 0.2, 'in a vent: ' + a.nut[vi] + ' (it spreads into the water around, so a vent does not sit at the cap)'); assert.ok(a.nut[far] < b.nut[far] - 0.02 && a.nut[far] > 0.2 && Math.abs((a.nut[far] - 0.2) / (b.nut[far] - 0.2) - 0.5) < 0.15, 'far from any: ' + a.nut[far] + ' against ' + b.nut[far] + ' without vents');
+    assert.ok(a.ledger.regrow > 0 && Number.isFinite(a.ledger.regrow)); }
+  // a world saved with vents goes on exactly as it was going, through a vent closing and another opening; and the rule can be switched on in a running world
+  { const w = mk({ vents: 1, ventLife: 20, founders: 20 }); w.seedWith(A.genome.primordial(2)); for (let i = 0; i < 400; i++) w.step(); const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), sig = x => JSON.stringify([Array.from(x.nut), x.ventList, x.rand.state(), x.bodies.map(o => [o.cx, o.cy, o.E])]); assert.strictEqual(sig(c), sig(w)); const before = JSON.stringify(w.ventList);
+    for (let i = 0; i < 1200; i++) { w.step(); c.step(); } assert.strictEqual(sig(c), sig(w)); assert.notStrictEqual(JSON.stringify(w.ventList), before, 'the vents have moved');
+    const p = mk({ founders: 20 }); p.seedWith(A.genome.primordial(2)); for (let i = 0; i < 60; i++) p.step(); p.enable({ vents: 1 }); assert.ok(p.ventList.length >= 1); for (let i = 0; i < 60; i++) p.step(); p.enable({ vents: 0 }); assert.strictEqual(p.ventList, null); for (let i = 0; i < 30; i++) p.step(); }
+});
+
+test('rewire, the single signal: a segment\'s own input connections wither while unused and form while used, by one gene of the part; the body pays for what is there; off by default', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, N = A.neural, C = A.organs.C, dt = 1 / 30;
+  // one segment whose single signal tastes (strength 3) and feels touch (strength 2) and drives the cilia
+  const one = o => G.create({ parts: [G.part(Object.assign({ len: 1.2, r0: 0.5, r1: 0.45, cilia: 0.5, beat: -1, nerve: 0.5, gut: 0.5, mouth: 0.3, nC: 3, sT: 2, mCil: 1 }, o))], links: [] });
+  const live = (g, taste, secs, rew) => { const b = P.build(develop(g)), t = new Float64Array(1); for (let i = 0; i < secs * 30; i++) { t[0] = taste(i / 30); N.local(b, t, 0.6, null, null, false, true, 0, false, rew == null ? dt : rew); } return b; };
+  const wave = s => 0.5 + 0.45 * Math.sin(s * 1.2), flat = () => 0.5, pw = g => A.organs.profile(develop(g)).wiring, TASTE = N.INPUTS.indexOf('nC'), TOUCH = N.INPUTS.indexOf('sT'), HUNGER = N.INPUTS.indexOf('nH');
+  // born present (+0.5): the taste input, used, stays; the touch input, never used, goes; the wiring paid for shrinks by nine tenths of what went
+  { const g = one({ nLife: 0.5 }), b = live(g, wave, 200), z = b.segs[0].sz; assert.ok(z[TASTE] > 0.7 && z[TOUCH] < 0.1, Array.from(z).join()); assert.ok(Math.abs(b.wd - N.REW.share * (3 * (z[TASTE] - 1) + 2 * (z[TOUCH] - 1))) < 1e-9);
+    assert.ok(Math.abs(pw(g) - pw(one({})) - N.REW.gene * 0.5) < 1e-12, 'the ability costs a fifth of the gene'); assert.ok(live(g, flat, 200).segs[0].sz[TASTE] < 0.1, 'in water that never changes the taste input goes too'); }
+  // a withered input carries nothing: the signal no longer follows the water
+  { const b = live(one({ nLife: 1 }), flat, 300), t = new Float64Array(1); let lo = 9, hi = -9; assert.ok(b.segs[0].sz[TASTE] < 0.01); for (let i = 0; i < 60; i++) { t[0] = wave(i / 30); N.local(b, t, 0.6, null, null, false, true, 0, false, 1e-6); lo = Math.min(lo, b.segs[0].a); hi = Math.max(hi, b.segs[0].a); } assert.ok(hi - lo < 0.05); }
+  // not there at birth (-0.5): a signal with a resting level gathers the inputs that are active with it (taste, hunger) and not the silent one (touch); they cost a tenth until formed.
+  // Without a resting level nothing is ever active together with the signal, and nothing forms.
+  { const g = one({ nLife: -0.5, nH: 2, nB: 1 }), b = live(g, wave, 100), z = b.segs[0].sz; assert.ok(z[TASTE] > 0.5 && z[HUNGER] > 0.8 && z[TOUCH] < 0.05, Array.from(z).join());
+    assert.ok(Math.abs(pw(g) - (pw(one({ nH: 2, nB: 1 })) - N.REW.share * (3 + 2 + 2) + N.REW.gene * 0.5)) < 1e-12); assert.ok(b.wd > 2);
+    const dead = live(one({ nLife: -0.5, nH: 2 }), wave, 100).segs[0].sz; assert.ok(dead[TASTE] === 0 && dead[HUNGER] === 0, 'a silent signal gathers nothing'); }
+  // without the rule the genes do nothing and nothing is tracked
+  { const b = live(one({ nLife: 0.5 }), wave, 20, 0); assert.strictEqual(b.segs[0].sz, undefined); assert.strictEqual(b.wd, undefined); }
+  // in a world: less upkeep is really paid; the state survives save and reload exactly, and growth; a part that builds its circuit late pays nothing for the ability before
+  const spend = (o, rewire) => { const w = new A.engine.World({ seed: 5, founders: 0, cap: 0, contact: 1, rewire, audit: 1 }), b = w.spawn(one(o), 60, 40, 1, null); b.E = b.prof.Emax; for (let i = 0; i < 9000; i++) w.step(); return { w, basal: w.ledger.basal }; };
+  const fixed = spend({}, 1), goes = spend({ nLife: 0.5 }, 1), off = spend({ nLife: 0.5 }, 0); assert.ok(fixed.basal - goes.basal > C.synapse * (0.9 * 2 * 200 - 0.1 * 300), 'saved: ' + (fixed.basal - goes.basal)); assert.ok(off.basal > fixed.basal, 'where the rule is off the gene only costs');
+  { const w = goes.w, w2 = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), sig = x => JSON.stringify(x.bodies.map(q => [q.E, q.cx, q.b.segs.map(s => (s.sz ? Array.from(s.sz) : null))])); assert.strictEqual(sig(w2), sig(w)); for (let i = 0; i < 300; i++) { w.step(); w2.step(); } assert.strictEqual(sig(w2), sig(w)); }
+  { const k = new A.engine.World({ seed: 5, founders: 0, cap: 0, contact: 1, rewire: 1, carry: 1 }), o = k.spawn(one({ nLife: 0.5 }), 60, 40, 0.6, null); for (let i = 0; i < 3000; i++) k.step(); const before = Array.from(o.b.segs[0].sz); assert.ok(before[TOUCH] < 0.2); o.stage = Math.min(1, o.stage + 0.1); k.form(o, o.cx, o.cy, 0); assert.deepStrictEqual(Array.from(o.b.segs[0].sz), before); }
+  assert.strictEqual(A.organs.profile(develop(one({ nLife: 0.5, nAt: 0.9 }), { stage: 0.5, late: 1 })).wiring, 0, 'no circuit yet, nothing to pay');
+  // mutation moves the two genes only where the world has the rule; where genomes mix they join the row only there too
+  const count = flags => { let m = one({}), n = 0; const r = G.rng(11); for (let i = 0; i < 200; i++) { m = G.mutate(m, r, 1, flags); if (m.parts.some(p => p.nLife !== 0 || p.nUse !== 0.15)) n++; } return n; };
+  assert.strictEqual(count('xvgcnl'), 0); assert.ok(count('xvgcny') > 100);
+  { const a = one({ nLife: 0.7, nUse: 0.5 }), b = one({}), kids = rew => { let moved = 0; for (let k = 0; k < 60; k++) { const c = G.recombine(a, b, G.rng(100 + k), false, false, false, false, rew); if (c.parts[0].nLife !== 0.7 || c.parts[0].nUse !== 0.5) moved++; } return moved; }; assert.strictEqual(kids(false), 0); assert.ok(kids(true) > 5);
+    assert.strictEqual(Object.keys(G.PART_FIELDS).filter(k => !['s', 'q', 'y'].includes(G.PART_FIELDS[k][4])).length, 45, 'the row that other worlds cut has the length it had'); }
+});
+
+test('still water: what is dissolved passes between cells more slowly, so a body\'s own surroundings stay drained and the water a few cells away stays rich; off by default', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, mk = o => new A.engine.World(Object.assign({ seed: 2, founders: 0, cap: 0, audit: 1, nutrientRegrow: 0 }, o));
+  { const w = mk({}); assert.strictEqual(w.still, 0); const r = A.rules.catalog.find(q => q.key === 'still'); assert.ok(r && r.on === 25 && r.flag === ''); assert.strictEqual(A.rules.normalize({ still: 25 }).still, 25); }
+  // one rich cell in even water: after 5 s it has all but gone in ordinary water and is mostly still there in still water; mixing neither makes nor loses any
+  { const left = still => { const w = mk({ still }), ci = w.cellAt(60, 30); w.nut.fill(0.3); w.nut[ci] = 1; const total = w.nut.reduce((a, b) => a + b, 0); for (let i = 0; i < 150; i++) { w.food.length = 0; w.step(); } return { left: w.nut[ci] - 0.3, drift: Math.abs(w.nut.reduce((a, b) => a + b, 0) - total) }; };
+    const open = left(0), slow = left(25); assert.ok(open.left < 0.12, 'ordinary water: ' + open.left); assert.ok(slow.left > 0.4, 'still water: ' + slow.left); assert.ok(open.drift < 1e-3 && slow.drift < 1e-3); }
+  // the same holds for what bodies leak
+  { const smell = still => { const w = new A.engine.World({ seed: 2, founders: 0, cap: 0, scent: 1, still }), ci = w.cellAt(60, 30); for (let i = 0; i < 12; i++) w.step(); w.scA.fill(0); w.scA[ci] = 1; for (let i = 0; i < 60; i++) w.step(); return w.scA[ci]; }; assert.ok(smell(25) > 2 * smell(0), smell(25) + ' against ' + smell(0)); }
+  // a body in still water drains its own cell more, and the water two cells away stays richer than where it is
+  { const around = still => { const w = new A.engine.World({ seed: 2, founders: 0, cap: 0, still, nutrientRegrow: 0.01 }), g = G.primordial(1), o = w.spawn(g, 60, 30, 1, null); for (let i = 0; i < 3000; i++) w.step(); const cx = Math.floor(o.cx / w.cell), cy = Math.floor(o.cy / w.cell), at = (dx, dy) => w.nut[(cy + dy) * w.cols + ((cx + dx) % w.cols + w.cols) % w.cols]; return [at(0, 0), (at(3, 0) + at(-3, 0) + at(0, 3) + at(0, -3)) / 4]; };
+    const a = around(0), b = around(25); assert.ok(b[1] - b[0] > 2 * (a[1] - a[0]) && b[1] - b[0] > 0.02, 'still water: ' + b.map(v => v.toFixed(3)) + ', ordinary: ' + a.map(v => v.toFixed(3))); }
+  // saved and reloaded it goes on as it was going; it can be switched in a running world
+  { const w = new A.engine.World({ seed: 3, still: 25, scent: 1 }); w.seedWith(G.primordial(3)); for (let i = 0; i < 400; i++) w.step(); const c = A.engine.World.restore(JSON.parse(JSON.stringify(w.save()))), sig = x => JSON.stringify([Array.from(x.nut), Array.from(x.scA), x.rand.state(), x.bodies.map(o => [o.cx, o.E])]); for (let i = 0; i < 300; i++) { w.step(); c.step(); } assert.strictEqual(sig(c), sig(w)); assert.strictEqual(c.still, 25);
+    w.enable({ still: 0 }); assert.strictEqual(w.still, 0); w.enable({ still: 25 }); assert.strictEqual(w.still, 25); for (let i = 0; i < 30; i++) w.step(); }
+});

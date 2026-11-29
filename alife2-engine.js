@@ -81,6 +81,21 @@
                                           // 0 = the earlier rule: the young is born at the stage and size its own genes describe, whatever the parent paid
     carry: 0,                             // 1 = when a body is rebuilt for growth, each segment keeps its nerve signal, what its senses had adapted to, and the body keeps its rhythm
                                           // (a segment is known by its address). 0 = the earlier rule: these start from nothing at every growth step
+    nest: 0,                              // 1 = bodies can change the water for longer than they live. A segment with gland tissue, when its circuit drives it, lays inert matter
+                                          // into the cell of water at its outer end, paying energy for it. Matter stays: it fades with a half-life of matHalf seconds, whoever made
+                                          // it and whether or not they still live. Where there is matter the water moves less (current and jostling are divided by 1 + matter /
+                                          // matCalm) and drifting grains catch in it (they stop with a chance of up to matStick per second). Nothing says what this is good for.
+    matHalf: 1500, matCalm: 1, matStick: 0.2, matHold: 0.1, // (matHold: matter holds a body more strongly than it calms the water: the current that carries a body is divided
+                                          // by a further 1 + matter / matHold. And a grain that expires while caught in matter gives its energy to the dissolved food of that cell,
+                                          // the more matter the larger the share (matter / (matter + matCalm)): what a mat catches rots where it is instead of washing away.)
+    rewire: 0,                            // 1 (needs nerve2) = the wiring itself changes in a body's life. A connection may carry a heritable number: above 0 it is there at
+                                          // birth and withers while its neuron and its source are not active together; below 0 it is not there at birth and forms while they are.
+                                          // The size of the number is the speed; a neuron has a heritable threshold for "active together". What is not there carries no signal and
+                                          // costs no upkeep, so two bodies with one genome and different lives end with different circuits. 0 or absent = fixed, as before.
+    brain: 0,                             // 1 (needs wire) = the nervous system can grow apart from the body. A part may carry up to 16 neurons instead of 4; a neuron can be wired
+                                          // to the neuron of a given name in the root segment (r) or to the mean of that name over all the other segments (d), so a centre can gather
+                                          // from the whole body and speak to all of it; mutation can copy a block of neurons from one part into another. Reach costs upkeep: a far
+                                          // connection costs half its strength more per segment of depth (see organs C.far). Nothing here makes a brain: it only stops forbidding one.
     wire: 0,                              // 1 = neurons have names. A connection between neurons names the neuron it means, so removing or adding a neuron leaves every other
                                           //     connection where it was (a connection to a neuron that is gone reads nothing), and a new connection is made to a neuron that exists.
                                           //     0 = connections count places in the part's list: removing a neuron makes the connections to later ones read their neighbours instead,
@@ -100,6 +115,11 @@
                                           //     angles of its joints, instead of starting again at rest in the pose it was born with. The same holds when it moves to another island
                                           //     and when the population is moved to another map (there it lands at rest, but with its mind). Includes all of `carry`.
     audit: 0,                             // 1 = keep a ledger of all energy entering, leaving and changing form (counting only: nothing behaves differently)
+    // How much of its own past the world keeps written down. These records are notes only: nothing in the world reads them, so the limits change no body and no number
+    // of the world itself. Without limits a save grew for as long as the world ran (28 MB at 149,000 s), and so did the pause of every automatic save.
+    recordPlans: 200,                     // extinct body plans that keep their genome: the half with the most members and the half that ended last. The others keep their numbers
+    recordAge: 6000,                      // an ancestor that died longer ago than this many seconds keeps its genome only if its plan differed from its parent's, or it began a line
+    recordSteps: 60,                      // ... and of those older ancestors whose plan differed, only the latest this many keep it
     genome2: 0,                           // 1 = the newer gene rules: a stretch of an axis can split into two parts without changing the body (and then mutate apart);
                                           // parts nothing leads to are dormant, can be linked in again, and decay slowly; only parts in use count against the limit; genes carry identities
     contact: 0,                           // 1 = bodies cannot pass through one another, and a mouth tears tissue from whatever body it touches. What is torn is lost to its owner:
@@ -135,6 +155,15 @@
     wave: 0, waveLength: 120, waveDepth: 0.8, // wave > 0 = richness travels: the regrowth of dissolved food and the supply of grains are multiplied by 1 + depth x sin, a wave of this
                                           // length that moves along the world once per `wave` seconds (so every place is rich and lean in turn, and the crest moves at length / wave).
                                           // The supply averaged over time is the same everywhere as without the wave; grains that would fall in lean water fall elsewhere instead.
+    still: 0,                             // > 0 = still water: what is dissolved in the water (food, and the two substances bodies leak) passes between neighbouring cells
+                                          // this many times more slowly. With the usual mixing dissolved food evens out over about 50 units in the time it takes to regrow, far
+                                          // more than a body travels in its life, so the water within a body's reach is all alike; in still water a body drains its own
+                                          // surroundings and the water a few cells away is richer. The viewer's box sets 25.
+    vents: 0,                             // 1 = dissolved food wells up unevenly. The speed at which the water regains its dissolved food is multiplied by ventLean everywhere
+                                          // and, inside a few small discs (vents), by as much more as keeps the mean over the water at 1: the same capacity to regrow, gathered
+                                          // into places. There is one vent per ventArea of water, of radius ventRadius; each lasts about ventLife seconds, fades out over 30 s, and
+                                          // another opens somewhere else. Nothing tells a body where a vent is: the water near one is richer, and that is all there is to sense.
+    ventArea: 9600, ventRadius: 8, ventLean: 0.5, ventLife: 400,
     learn: 0,                             // 1 (needs nerve2) = a neuron's connections can change with use during life. Each connection has a heritable rate (0 = fixed, as before);
                                           // the change is rate x input x the neuron's activity, optionally only while one chosen input of the neuron is active, and it fades slowly.
                                           // What a body acquires is not inherited; the rates and the gate are.
@@ -186,6 +215,8 @@
       if (this.vision || this.contact) this.bgrid = Array.from({ length: this.cols * this.rows }, () => []);
       if (this.scent) { const n = this.cols * this.rows; this.scA = new Float32Array(n); this.scB = new Float32Array(n); this.sc2 = new Float32Array(n); this.smA = new Float64Array(256); this.smB = new Float64Array(256); }
       if (this.sound) this.soundInit();
+      if (this.nest) this.matInit();
+      if (this.vents) this.ventInit();
       this.tree = new Map(); this.events = []; this.history = []; this.firsts = {}; this.pruned = 0; this.clades = new Map();
     }
     buildMap(M) {
@@ -282,7 +313,7 @@
       // wounds stay with the segments they are on while the body is rebuilt for growth (a segment is known by its address, not its number)
       const was = o.hp && o.plan ? new Map(o.plan.segs.map((s, i) => [s.addr, o.hp[i]])) : null;
       const kept = this.keep && o.b && o.plan ? this.mindOf(o, true) : null;
-      const mind = !kept && this.carry && o.b && o.plan ? { t: o.b.t, seg: new Map(o.plan.segs.map((s, i) => { const q = o.b.segs[i]; return [s.addr, [q.a, q.m, q.mA, q.mB, q.mV, q.v, q.na ? Float64Array.from(q.na) : null, q.nA, q.nB, q.nV, q.nw ? Float64Array.from(q.nw) : null]]; })) } : null;
+      const mind = !kept && this.carry && o.b && o.plan ? { t: o.b.t, seg: new Map(o.plan.segs.map((s, i) => { const q = o.b.segs[i]; return [s.addr, [q.a, q.m, q.mA, q.mB, q.mV, q.v, q.na ? Float64Array.from(q.na) : null, q.nA, q.nB, q.nV, q.nw ? Float64Array.from(q.nw) : null, q.nz ? Float64Array.from(q.nz) : null, q.sz ? Float64Array.from(q.sz) : null]]; })) } : null;
       o.plan = A.development.develop(o.g, { stage: o.stage, maxSegs: this.maxSegs, pair: this.pair, late: this.wireLate, ends: this.wireEnds ? this : null }); o.prof = A.organs.profile(o.plan, this.wireGrow);
       if (was) { o.hp = o.plan.segs.map(s => (was.has(s.addr) ? was.get(s.addr) : 1)); if (this.solid) for (let i = 1; i < o.hp.length; i++) { const pa = o.plan.segs[i].parent; if (pa > 0 && o.hp[pa] <= 0) o.hp[i] = 0; } } // (solid) nothing grows beyond a cut
       o.b = A.physics.build(o.plan, { x, y, angle: ang, env: { fluid: 1, ground: false, gravity: 4, flowX: 0, flowY: 0 } });
@@ -291,11 +322,12 @@
       A.physics.pose(o.b); o.cx = x; o.cy = y; o.work0 = 0;
       if (this.solid) { o.b.hard = true; o.self = this.selfPairs(o); } // (as the body is built, before its joints are set to where they were)
       if (kept) this.mindTo(o, kept, true);
-      if (mind) { o.b.t = mind.t; o.plan.segs.forEach((s, i) => { const v = mind.seg.get(s.addr); if (!v) return; const q = o.b.segs[i]; q.a = v[0]; q.m = v[1]; if (v[2] != null) q.mA = v[2]; if (v[3] != null) q.mB = v[3]; if (v[4] != null) q.mV = v[4]; if (v[5] != null) q.v = v[5]; if (v[6] && q.p.nn && q.p.nn.length === v[6].length) { q.na = v[6]; q.nb = new Float64Array(v[6].length); } if (v[7] != null) q.nA = v[7]; if (v[8] != null) q.nB = v[8]; if (v[9] != null) q.nV = v[9]; if (v[10] && q.p.nn && A.neural.compile(q.p.nn).total === v[10].length) q.nw = v[10]; }); }
+      if (mind) { o.b.t = mind.t; o.plan.segs.forEach((s, i) => { const v = mind.seg.get(s.addr); if (!v) return; const q = o.b.segs[i]; q.a = v[0]; q.m = v[1]; if (v[2] != null) q.mA = v[2]; if (v[3] != null) q.mB = v[3]; if (v[4] != null) q.mV = v[4]; if (v[5] != null) q.v = v[5]; if (v[6] && q.p.nn && q.p.nn.length === v[6].length) { q.na = v[6]; q.nb = new Float64Array(v[6].length); } if (v[7] != null) q.nA = v[7]; if (v[8] != null) q.nB = v[8]; if (v[9] != null) q.nV = v[9]; if (v[10] && q.p.nn && A.neural.compile(q.p.nn).total === v[10].length) q.nw = v[10]; if (v[11] && q.p.nn && A.neural.compile(q.p.nn).total === v[11].length) q.nz = v[11]; if (v[12] && q.p.nLife) q.sz = v[12]; }); }
       // a body with no working joint cannot do anything but drift: move it with the water instead of simulating it
       if (!this.rigid) o.b.rigid = false; // control experiment: solve every body with the jointed solver
       if (o.b.rigid) o.self = null;
-      o.passive = !o.b.hasCilia && o.b.rigid && !this.contact && !this.sound; o.cil0 = 0; // where bodies touch, every body is simulated: even one that cannot move can be pushed
+      o.b.hasGland = !!this.nest && o.b.segs.some(q => (q.p.gland || 0) > 0.02); // (nest) a body with a gland runs its circuit even if it cannot move: the circuit is what drives the gland
+      o.passive = !o.b.hasCilia && o.b.rigid && !this.contact && !this.sound && !o.b.hasGland; o.cil0 = 0; // where bodies touch, every body is simulated: even one that cannot move can be pushed
       o.cleanV = o.prof.V; o.cleanBuild = o.prof.buildCost; if (o.hp) { while (o.hp.length < o.b.segs.length) o.hp.push(1); o.hp.length = o.b.segs.length; this.lost(o); this.wound(o); }
       if (this.sound) this.soundBody(o);
       o.cil0 = 0; o.nerve0 = 0; o.b.nerveUse = 0; if (o.sig) { for (let i = 0; i < o.b.segs.length && i < o.sig.length; i++) o.b.segs[i].a = o.sig[i]; o.sig = null; }
@@ -313,10 +345,11 @@
       for (let k = 0; k < L.length; k += 2) { const p = segs[L[k]], q = segs[L[k + 1]]; if (p.gone || q.gone) continue;
         const ex = q.bx - p.bx, ey = q.by - p.by, far = p.len + q.len + p.r0 + p.r1 + q.r0 + q.r1; if (ex * ex + ey * ey > far * far) continue;
         const d = P.nearest(p, q, 0, 0), R = p.r0 + (p.r1 - p.r0) * N.s + q.r0 + (q.r1 - q.r0) * N.t; if (d >= R) continue;
-        const d0 = d || 1e-6, ma = b.m[p.b], mb = b.m[q.b], J = ma * mb / (ma + mb) * Math.min(0.2, 12 * (R - d) * dt), jx = J * N.x / d0, jy = J * N.y / d0, s1 = N.s, t1 = N.t;
+        const d0 = d || 1e-6, ma = b.m[p.b], mb = b.m[q.b], s1 = N.s, t1 = N.t, top = Math.max(P.reach(b, p, s1), P.reach(b, q, t1)); let J = ma * mb / (ma + mb) * Math.min(0.2, 12 * (R - d) * dt); if (J * top > 0.2) J = 0.2 / top; /* (no particle is to change its speed by more than the 0.2 the push is limited to: see reach) */ const jx = J * N.x / d0, jy = J * N.y / d0;
         P.impulseAt(b, p, s1, -jx, -jy); P.impulseAt(b, q, t1, jx, jy); p.tch += J / ma; q.tch += J / mb; o.selfHit = (o.selfHit || 0) + 1;
         // and they are moved apart, each by as much as it gives way: half of the overlap now, the rest over the next moments (the joints then settle around it)
-        const wp = P.ease(b, p, s1), wq = P.ease(b, q, t1), lam = 0.5 * (R - d) / (wp + wq), nx = N.x / d0, ny = N.y / d0; P.shiftAt(b, p, s1, -lam * nx, -lam * ny); P.shiftAt(b, q, t1, lam * nx, lam * ny); moved = true; }
+        const wp = P.ease(b, p, s1), wq = P.ease(b, q, t1), most = Math.min(0.5 * (R - d), 0.25 * Math.min(p.len, q.len)), nx = N.x / d0, ny = N.y / d0; let lam = 0.5 * (R - d) / (wp + wq); if (lam * top > most) lam = most / top; // (and no particle is moved by more than half the overlap, nor by more than a quarter of the shorter segment's length: a segment a hundredth long was being moved by three times its length each step, and spun)
+        P.shiftAt(b, p, s1, -lam * nx, -lam * ny); P.shiftAt(b, q, t1, lam * nx, lam * ny); moved = true; }
       if (moved) P.pose(b);
     }
     // (solid) A segment torn through is cut off, with everything beyond it. What is left of the tissue beyond becomes food at the cut, with that tissue's share
@@ -324,7 +357,32 @@
     // (solid) What has been cut off stays cut off, and carries no circuit. unwire: the plan's segment gets a copy of its part without connections, so the body's
     // profile no longer charges it the upkeep of nerves it has lost. lost: on a body that has just been rebuilt (growth, a reloaded world, arrival from another
     // island), the segments cut off earlier are marked as gone again without being cut - and counted - a second time.
-    unwire(q) { if (!q || q.cut) return; const p = Object.assign({}, q.p); for (const k of A.neural.CIRCUIT) p[k] = 0; delete p.nn; q.p = p; q.cut = true; }
+    // The safety valve. A body's arithmetic can run away: its numbers grow without bound and, some steps later, stop being numbers. On the way they pass through
+    // values that are numbers still but astronomically large, and a search of the cells around such a place never ends (adding 1 to 1e18 changes nothing): the
+    // whole world would stop. So a body any part of which is a whole world's width or height outside the world is taken out at once, as one whose numbers are
+    // no longer numbers is. No body gets there by swimming: the world wraps sideways, and its floor and surface hold. fault: what broke is written down
+    // (the last few, with their genomes), so that the cause can be found; the record is saved with the world and changes nothing in it.
+    flung(b) { const W = this.W, H = this.H; for (let k = 0; k < b.np; k++) { const x = b.x[k], y = b.y[k]; if (x < -W || x > 2 * W || y < -H || y > 2 * H) return true; } return false; }
+    fault(o) { const b = o.b; let n = 0, far = 0; for (let k = 0; k < b.np; k++) { if (!Number.isFinite(b.x[k]) || !Number.isFinite(b.y[k])) n++; else if (Math.abs(b.x[k]) > 2 * this.W || Math.abs(b.y[k]) > 2 * this.H) far++; }
+      if (!this.faults) this.faults = []; this.faults.push({ build: A.version ? A.version.build : null /* (which version of the program this happened in, where the page knows it: a fault from before a correction can then be told from a new one) */, t: this.t, id: o.id, parent: o.parent, gen: o.gen, stage: o.stage, age: o.age, kind: o.kind, segs: b.segs.length, how: n ? 'not a number' : 'far outside the world', notNumbers: n, far, was: [o.cx, o.cy], E: o.E, hp: o.hp ? Array.from(o.hp) : null, g: A.genome.copy(o.g),
+        /* for finding the cause: the body as the physics left it and as it stood a step before, what it is made of, and who was near */
+        body: { rigid: !!b.rigid, passive: !!o.passive, mass: b.mass, inertia: b.inertia, massMin: Math.min(...Array.from(b.m)), x: Array.from(b.x), y: Array.from(b.y), vx: Array.from(b.vx), vy: Array.from(b.vy), ox: b.ox ? Array.from(b.ox) : null, oy: b.oy ? Array.from(b.oy) : null, len: b.segs.map(q => q.len), tauMax: b.segs.map(q => q.tauMax), cil: b.segs.map(q => q.cil), target: b.segs.map(q => q.target), cd: b.segs.map(q => q.cd), a: b.segs.map(q => q.a), ground: this.isGround(o.cx, o.cy), held: o.held || 0, tick: this.tick },
+        near: this.bodies.filter(q => q !== o && !q.dead && Math.abs(q.cy - o.cy) < 12 && Math.min(Math.abs(q.cx - o.cx), this.W - Math.abs(q.cx - o.cx)) < 12).slice(0, 12).map(q => ({ id: q.id, kind: q.kind, stage: q.stage, at: [q.cx, q.cy], V: q.prof.V, rigid: !!q.b.rigid })) }); if (this.faults.length > 8) this.faults.shift();
+      this.log('不具合：身体 #' + o.id + ' の物理の計算が破綻した（' + (n ? '数でない値' : '世界の外へ飛び出した') + '。' + b.segs.length + ' 体節、成長段階 ' + o.stage.toFixed(2) + '、' + o.age.toFixed(0) + ' 秒齢）。世界の出来事ではない。この身体は取り除かれ、遺伝子型は保存に残る', o.id); }
+    // The watch before the valve. Nothing the world offers moves an end of a body at 60 units a second: swimming is under 1, and the hardest push tried on a
+    // whole body left 14. A faster end is arithmetic on its way to running away, long before the valve has anything to take out: in the world where the valve
+    // first fired, once in 5,500 s, ends at 400 and 590 a second turned up twice in 400 s. So such a body is counted (once) and written down, with what it was
+    // made of; nothing is done to it, and nothing in the world reads the record. A long run with a count here is a fault found before anyone meets it.
+    hasty(o) { const b = o.b, vx = b.vx, vy = b.vy; let m = 0; for (let k = 0; k < b.np; k++) { const v = (vx[k] < 0 ? -vx[k] : vx[k]) + (vy[k] < 0 ? -vy[k] : vy[k]); if (v > m) m = v; }
+      // Two things are written down. "held": the physics had to hold a particle of this body at its limit of 60 in this step (K.vmax) - parts of a crowded body
+      // pushing each other while it grows; known, bounded, a tremor of a few steps. "fast": an end faster than 60 that the limit did not hold - not known, to be reported.
+      const cap = b.capped; if (cap) { o.capped = (o.capped || 0) + cap; b.capped = 0; } if (!cap && !(m > 60)) return;
+      const kind = cap ? 'held' : 'fast', flag = cap ? 'trembled' : 'hasty';
+      if (o[flag]) { if (m > o[flag]) { o[flag] = m; const r = this.nearFaults && this.nearFaults.find(f => f.id === o.id && f.kind === kind); if (r) r.speed = m; } return; }
+      o[flag] = m; this.counts[flag] = (this.counts[flag] || 0) + 1; if (!this.nearFaults) this.nearFaults = [];
+      this.nearFaults.push({ build: A.version ? A.version.build : null, kind, t: this.t, id: o.id, kindOfBody: o.kind, segs: b.segs.length, rigid: !!b.rigid, stage: o.stage, age: o.age, speed: m, hp: o.hp ? Array.from(o.hp) : null, massMin: Math.min(...Array.from(b.m)), mass: b.mass, ground: this.isGround(o.cx, clamp(o.cy, 0, this.H - 0.01)), g: A.genome.copy(o.g) }); if (this.nearFaults.length > 8) this.nearFaults.shift();
+      if (kind === 'fast') this.log('不具合の前ぶれ：身体 #' + o.id + ' の端が毎秒 ' + m.toFixed(0) + ' で動いた（' + b.segs.length + ' 体節、成長段階 ' + o.stage.toFixed(2) + '）。世界の出来事ではない。身体はそのままで、記録だけ残した', o.id); }
+    unwire(q) { if (!q || q.cut) return; const p = Object.assign({}, q.p); for (const k of A.neural.CIRCUIT) p[k] = 0; delete p.nn; if (p.nLife) p.nLife = 0; q.p = p; q.cut = true; }
     lost(o) { if (!this.solid || !o.hp) return; const segs = o.b.segs, ps = o.plan.segs; for (let i = 1; i < segs.length && i < o.hp.length; i++) if (o.hp[i] <= 0) { segs[i].gone = true; this.unwire(ps[i]); } }
     sever(o, j) {
       const C = A.organs.C, segs = o.b.segs, hp = o.hp, lg = this.ledger, at = segs[j]; let vol = 0; const stack = segs[j].kids.slice(); segs[j].gone = true; this.unwire(o.plan.segs[j]);
@@ -338,7 +396,7 @@
     // (keep) What a body's nerves hold, segment by segment (a segment is known by its address in the body, not by its number), and — with `motion` — how the
     // body is moving: the speed of its centre, its spin, and the angle of every joint. Plain numbers and lists, so that it can travel between islands.
     mindOf(o, motion) {
-      const b = o.b, P = A.physics, seg = o.plan.segs.map((s, i) => { const q = b.segs[i], e = {}; for (const k of MIND) if (q[k] != null) e[k] = q[k]; if (q.na) e.na = Array.from(q.na); if (q.nw) e.nw = Array.from(q.nw); if (motion && i) e.th = Math.atan2(b.segs[q.parent].dx * q.dy - b.segs[q.parent].dy * q.dx, b.segs[q.parent].dx * q.dx + b.segs[q.parent].dy * q.dy); return [s.addr, e]; });
+      const b = o.b, P = A.physics, seg = o.plan.segs.map((s, i) => { const q = b.segs[i], e = {}; for (const k of MIND) if (q[k] != null) e[k] = q[k]; if (q.na) e.na = Array.from(q.na); if (q.nw) e.nw = Array.from(q.nw); if (q.nz) e.nz = Array.from(q.nz); if (q.sz) e.sz = Array.from(q.sz); if (motion && i) e.th = Math.atan2(b.segs[q.parent].dx * q.dy - b.segs[q.parent].dy * q.dx, b.segs[q.parent].dx * q.dx + b.segs[q.parent].dy * q.dy); return [s.addr, e]; });
       const mind = { t: b.t, seg };
       if (motion) { const c = P.com(b), mo = P.momentum(b); let I = 0; for (let k = 0; k < b.np; k++) I += b.m[k] * ((b.x[k] - c[0]) ** 2 + (b.y[k] - c[1]) ** 2); mind.vx = mo[0] / b.mass; mind.vy = mo[1] / b.mass; mind.om = I > 1e-12 ? (mo[2] - b.mass * (c[0] * mind.vy - c[1] * mind.vx)) / I : 0; }
       return mind;
@@ -347,7 +405,8 @@
       const b = o.b, P = A.physics, at = new Map(mind.seg); b.t = mind.t;
       o.plan.segs.forEach((s, i) => { const e = at.get(s.addr); if (!e) return; const q = b.segs[i]; for (const k of MIND) if (e[k] != null) q[k] = e[k];
         if (e.na && q.p.nn && q.p.nn.length === e.na.length) { q.na = Float64Array.from(e.na); q.nb = new Float64Array(e.na.length); }
-        if (e.nw && q.p.nn && A.neural.compile(q.p.nn).total === e.nw.length) q.nw = Float64Array.from(e.nw); });
+        if (e.nw && q.p.nn && A.neural.compile(q.p.nn).total === e.nw.length) q.nw = Float64Array.from(e.nw);
+        if (e.nz && q.p.nn && A.neural.compile(q.p.nn).total === e.nz.length) q.nz = Float64Array.from(e.nz); if (e.sz && q.p.nLife) q.sz = Float64Array.from(e.sz); });
       if (!motion || mind.vx == null) return;
       // the joints that were there before stand at the angle they had (a body that keeps its shape has no joint to set), then the whole body moves on as it did
       if (!b.rigid) { const c0 = P.com(b), ang = new Float64Array(b.segs.length); ang[0] = Math.atan2(b.segs[0].dy, b.segs[0].dx);
@@ -366,9 +425,11 @@
     enable(o) {
       const F = A.genome.PART_FIELDS, n = this.cols * this.rows, names = { vision: '視覚', scent: '他個体の匂い', blind: '餌の方向の近道の切断' };
       if (o.shore != null && o.shore !== this.shore) { this.shore = o.shore; this.log('世界の設定を変更：海域の境界を' + (o.shore > 0 ? 'なだらかにした（幅 ' + o.shore + '）' : '段差に戻した')); }
-      if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
+      if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.still != null && o.still !== this.still) { this.still = o.still > 0 ? o.still : 0; this.log('世界の設定を変更：混ざりにくい水（水に溶けたものが隣のマスへ移る速さを遅くする）を' + (this.still > 0 ? '有効にした（' + this.still + ' 分の 1）' : '無効にした')); }
+      if (o.vents != null && !!o.vents !== !!this.vents) { this.vents = o.vents ? 1 : 0; if (this.vents) this.ventInit(); else { this.ventList = null; this.vf = null; } this.log('世界の設定を変更：溶存栄養の湧き場（回復の速さを狭い場所に集める。世界全体の回復の力は同じ）を' + (this.vents ? '有効にした（' + this.ventList.length + ' か所、半径 ' + this.ventRadius + '、約 ' + this.ventLife + ' 秒で場所が変わる）' : '無効にした')); }
       if (o.wave != null && o.wave !== this.wave) { this.wave = o.wave > 0 ? o.wave : 0; this.log('世界の設定を変更：豊かさの波（溶存栄養の回復と粒の供給が、波として世界を移動する）を' + (this.wave > 0 ? '有効にした（周期 ' + this.wave + ' 秒）' : '無効にした')); }
       if (o.soundWork != null && !!o.soundWork !== !!this.soundWork) { this.soundWork = o.soundWork ? 1 : 0; this.log('世界の設定を変更：繊毛の音を、水に対してした仕事（推力 × 水の中を進む速さ）から決める規則を' + (o.soundWork ? '有効にした（繊毛で泳ぐ音はごく小さくなる）' : '無効にした（打った量に比例する元の決め方）')); }
       if (o.sound != null && !!o.sound !== !!this.sound) { this.sound = o.sound ? 1 : 0; this.log('世界の設定を変更：音（身体の活動から生じる音、耳、声）を' + (o.sound ? '有効にした' : '無効にした')); if (this.sound && !this.snd) this.soundInit(); }
@@ -389,6 +450,9 @@
       if (o.solid != null && !!o.solid !== !!this.solid) { this.solid = o.solid ? 1 : 0; for (const q of this.bodies) { q.b.hard = !!this.solid; q.self = this.solid && !q.b.rigid ? this.selfPairs(q) : null; if (q.hp) this.wound(q); } this.log('世界の設定を変更：身体を全長にわたって固い物体として扱う規則（側面の接触・自分自身との接触・関節の止まり・失った組織の重さ・切断）を' + (o.solid ? '有効にした' : '無効にした')); }
       if (o.wireEnds != null && !!o.wireEnds !== !!this.wireEnds) { this.wireEnds = o.wireEnds ? 1 : 0; for (const q of this.bodies) { q.nextCost = null; const root = q.b.segs[0]; this.form(q, q.cx, q.cy, Math.atan2(root.dy, root.dx)); } this.log('世界の設定を変更：相手（感覚・効果器・隣の体節）のある結合だけを作り、相手の無い結合には維持費がかからない規則を' + (o.wireEnds ? '有効にした（身体のすることは変わらない）' : '無効にした')); }
       if (o.wireLate != null && !!o.wireLate !== !!this.wireLate) { this.wireLate = o.wireLate ? 1 : 0; for (const q of this.bodies) if (q.stage < 1 && q.g.parts.some(p => p.nAt > q.stage)) { q.nextCost = null; const root = q.b.segs[0]; this.form(q, q.cx, q.cy, Math.atan2(root.dy, root.dx)); } this.log('世界の設定を変更：部品ごとに、回路を作る成長の段階が遺伝し、変異する規則を' + (o.wireLate ? '有効にした（遺伝子の無い部品は、これまでどおり生まれたときから回路を持つ）' : '無効にした（どの回路も生まれたときからある）')); }
+      if (o.nest != null && !!o.nest !== !!this.nest) { this.nest = o.nest ? 1 : 0; if (this.nest) { if (!this.mat) this.matInit(); } else { this.mat = this.calm = this.stick = null; for (const q of this.bodies) for (const sg of q.b.segs) delete sg.se; } for (const q of this.bodies) { q.b.hasGland = !!this.nest && q.b.segs.some(sg => (sg.p.gland || 0) > 0.02); q.passive = !q.b.hasCilia && q.b.rigid && !this.contact && !this.sound && !q.b.hasGland; } this.log('世界の設定を変更：身体が物質を分泌し、それが水に残る規則を' + (o.nest ? '有効にした（物質のある水は流れが弱まり、流れてきた粒が引っかかる。物質は作った個体が死んでも残る）' : '無効にした（水にあった物質は消える）')); }
+      if (o.rewire != null && !!o.rewire !== !!this.rewire) { this.rewire = o.rewire ? 1 : 0; this.log('世界の設定を変更：神経の結合そのものが一生のうちに細る・できる規則を' + (o.rewire ? '有効にした（使われない結合は細って維持費がかからなくなり、使われる結合ができる。速さと条件は遺伝する）' : '無効にした（結合はいまの遺伝子どおりに固定される）')); if (!this.rewire) for (const q of this.bodies) { q.b.wd = 0; for (const sg of q.b.segs) { delete sg.nz; delete sg.sz; } } }
+      if (o.brain != null && !!o.brain !== !!this.brain) { this.brain = o.brain ? 1 : 0; this.log('世界の設定を変更：神経系が身体と別に増える・遠くへつながる規則を' + (o.brain ? '有効にした（部品あたり 16 神経まで、根の体節と全身への結合、神経のまとまりの複製）' : '無効にした（いまある神経と結合はそのまま働く）')); }
       if (o.wire != null && !!o.wire !== !!this.wire) { this.wire = o.wire ? 1 : 0; this.log('世界の設定を変更：神経に名前を付け、結合が相手を名前で指す規則を' + (o.wire ? '有効にした（神経が減っても増えても、ほかの結合はずれない）' : '無効にした')); }
       if (o.keep != null && !!o.keep !== !!this.keep) { this.keep = o.keep ? 1 : 0; this.log('世界の設定を変更：身体が作り直されても・移されても、神経の状態・身につけた結合・動きを保つ規則を' + (o.keep ? '有効にした' : '無効にした')); }
       if (o.carry != null && !!o.carry !== !!this.carry) { this.carry = o.carry ? 1 : 0; this.log('世界の設定を変更：成長の前後で神経の状態と律動を引き継ぐ規則を' + (o.carry ? '有効にした' : '無効にした')); }
@@ -656,10 +720,23 @@
       for (const id of this.tree.keys()) if (!keep.has(id)) { this.tree.delete(id); this.pruned++; }
     }
     ancestors(id) { const out = []; let n = this.tree.get(id); while (n) { out.push(n); n = this.tree.get(n.parent); } return out; }
+    // Keep the written past within limits (see recordPlans, recordAge, recordSteps). Only records are touched: genomes of plans and of ancestors that nothing alive carries.
+    thin() {
+      const P = this.recordPlans, ended = []; for (const c of this.clades.values()) if (c.ended != null && c.g) ended.push(c);
+      if (ended.length > P) { const keep = new Set(); ended.sort((a, b) => b.members - a.members || b.ended - a.ended || a.id - b.id); for (let i = 0; i < Math.ceil(P / 2); i++) keep.add(ended[i]);
+        ended.sort((a, b) => b.ended - a.ended || a.id - b.id); for (let i = 0; i < ended.length && keep.size < P; i++) keep.add(ended[i]);
+        for (const c of ended) if (!keep.has(c)) { c.g = null; this.genomesDropped = (this.genomesDropped || 0) + 1; } }
+      const old = this.t - this.recordAge, turned = []; // ancestors: the trunk of the genealogy is one body per generation for as long as the world has run
+      for (const n of this.tree.values()) { if (!n.g || n.died == null || n.died >= old || n.introduction || !this.tree.has(n.parent)) continue; if (n.changed) turned.push(n); else { n.mut = n.g.mutations; n.g = null; } }
+      if (turned.length > this.recordSteps) { turned.sort((a, b) => b.died - a.died || b.id - a.id); for (let i = this.recordSteps; i < turned.length; i++) { turned[i].mut = turned[i].g.mutations; turned[i].g = null; } }
+      if (this.clades.size > 4000) { // the records of one and two bodies went first (above); if plans with more members alone are too many, the smallest and oldest of the extinct go
+        const gone = [...this.clades.values()].filter(c => c.ended != null).sort((a, b) => a.members - b.members || a.ended - b.ended || a.id - b.id);
+        for (let i = 0; i < gone.length && this.clades.size > 3500; i++) { this.clades.delete(gone[i].id); this.cladesDropped = (this.cladesDropped || 0) + 1; } }
+    }
     // dissolved food at a point, interpolated between cell centres (so a body can, in principle, tell one side from the other)
     // What bodies leak spreads through the water and fades. Every living body leaks where it is, in proportion to its resting metabolism.
     stepScent(dt) {
-      const { cols, rows } = this, k = this.nutrientDiffuse, keep = 1 - this.scentDecay * dt;
+      const { cols, rows } = this, k = this.still > 0 ? this.nutrientDiffuse / this.still : this.nutrientDiffuse, keep = 1 - this.scentDecay * dt;
       for (const o of this.bodies) { const i = this.cellAt(o.cx, clamp(o.cy, 0, this.H - 0.01)), e = this.scentRate * o.prof.basal * dt; this.scA[i] += e * o.g.odor; this.scB[i] += e * (1 - o.g.odor); }
       for (const key of ['scA', 'scB']) {
         const a = this[key], b = this.sc2;
@@ -701,12 +778,13 @@
         if (near) { // (adhere) surfaces within reach of each other
           const d0 = Math.sqrt(d2) || 1e-6, gap = d0 > R ? d0 - R : 0, close = 1 - gap / near, ma = A2.rigid ? A2.mass : A2.m[p.b], mb = B2.rigid ? B2.mass : B2.m[q.b], mr = ma * mb / (ma + mb);
           const hold = (p.pad ? p.p.grip * p.press : 0) + (q.pad ? q.p.grip * q.press : 0); // a pressed pad on either side
-          if (hold > 0) { const k = Math.min(0.5, 6 * hold * dt) * close, rvx = B2.vx[q.b] - A2.vx[p.b], rvy = B2.vy[q.b] - A2.vy[p.b], pull = Math.min(0.1, 8 * gap * hold * dt), jx = mr * (k * rvx + pull * dx / d0), jy = mr * (k * rvy + pull * dy / d0); // drag towards the other's speed, and a pull across the gap
+          if (hold > 0) { const k = Math.min(0.5, 6 * hold * dt) * close, rvx = B2.vx[q.b] - A2.vx[p.b], rvy = B2.vy[q.b] - A2.vy[p.b], pull = Math.min(0.1, 8 * gap * hold * dt); let jx = mr * (k * rvx + pull * dx / d0), jy = mr * (k * rvy + pull * dy / d0); // drag towards the other's speed, and a pull across the gap
+            if (S) { const top = Math.max(P.reach(A2, p, ts), P.reach(B2, q, tt)), j = Math.sqrt(jx * jx + jy * jy), most = k * Math.sqrt(rvx * rvx + rvy * rvy) + pull; if (j * top > most && j > 0) { jx *= most / (j * top); jy *= most / (j * top); } } // (no particle gets more than the drag and the pull were meant to give: see reach)
             if (S) { P.impulseAt(A2, p, ts, jx, jy); P.impulseAt(B2, q, tt, -jx, -jy); } else { P.impulse(A2, p.b, jx, jy); P.impulse(B2, q.b, -jx, -jy); } a.held = b.held = this.tick; }
           const c = Math.max(0, 1 - p.p.skin - p.p.armor) * Math.max(0, 1 - q.p.skin - q.p.armor) * close; if (c > touch) touch = c;
           if (d0 >= R) continue;
         }
-        const d = Math.sqrt(d2) || 1e-6, ma = A2.rigid ? A2.mass : A2.m[p.b], mb = B2.rigid ? B2.mass : B2.m[q.b], J = ma * mb / (ma + mb) * Math.min(0.2, 12 * (R - d) * dt), jx = J * dx / d, jy = J * dy / d;
+        const d = Math.sqrt(d2) || 1e-6, ma = A2.rigid ? A2.mass : A2.m[p.b], mb = B2.rigid ? B2.mass : B2.m[q.b]; let J = ma * mb / (ma + mb) * Math.min(0.2, 12 * (R - d) * dt); if (S) { const top = Math.max(P.reach(A2, p, ts), P.reach(B2, q, tt)); if (J * top > 0.2) J = 0.2 / top; } /* (no particle of either body is to change its speed by more than the 0.2 the push is limited to: see reach) */ const jx = J * dx / d, jy = J * dy / d;
         if (mix && !bare && p.p.skin + p.p.armor < 1 && q.p.skin + q.p.armor < 1) bare = true;
         if (S) { P.impulseAt(A2, p, ts, -jx, -jy); P.impulseAt(B2, q, tt, jx, jy); } else { P.impulse(A2, p.b, -jx, -jy); P.impulse(B2, q.b, jx, jy); } p.tch += J / ma; q.tch += J / mb; // each feels the change of speed the push gives it
         if (this.sound) this.emit((S ? p.ax + (p.bx - p.ax) * ts : p.bx) + dx * 0.5, (S ? p.ay + (p.by - p.ay) * ts : p.by) + dy * 0.5, pitchOfR(Math.min(p.r1, q.r1)), SND.hit * J * J * (ma + mb) / (ma * mb), 'hit');
@@ -749,7 +827,7 @@
       if (this.solid) for (let i = 1; i < segs.length; i++) if (hp[i] <= 0 && !segs[i].gone) this.sever(o, i);
       for (let i = 0; i < segs.length; i++) { const h = hp[i], s = segs[i]; o.plan.segs[i].hp = h; if (s.base == null) s.base = [s.tauMax, s.cil, s.padCap || 0]; s.tauMax = s.base[0] * h; s.cil = s.base[1] * h; s.padCap = s.base[2] * h; s.hp = h; }
       o.prof = A.organs.profile(o.plan, this.wireGrow); if (this.sound) this.soundBody(o);
-      if (this.solid) { A.physics.remass(o.b, hp); for (let i = 1; i < segs.length; i++) { const s = segs[i]; if (s.gone) { s.circ = false; s.a = 0; if (s.na) s.na.fill(0); s.vk = 0; } } } // (what is gone weighs nothing, catches no water and carries no signal)
+      if (this.solid) { A.physics.remass(o.b, hp); for (let i = 1; i < segs.length; i++) { const s = segs[i]; if (s.gone) { s.circ = false; s.a = 0; if (s.na) s.na.fill(0); if (s.nb) s.nb.fill(0); s.vk = 0; } } } // (what is gone weighs nothing, catches no water and carries no signal)
       if (hp[0] < 0.05 || o.prof.V < 0.3 * o.cleanV) o.dead = 'killed';
     }
     // Sight. Each segment with eye tissue and a wire from it looks along its own direction (turned by `gaze`), over a cone
@@ -788,10 +866,39 @@
     // Written out so, it costs no remainder; every result is bit-for-bit what the plain formula gives.
     cellAt(x, y) { const W = this.W; let m; if (x >= 0 && x < W) { m = x + W; m = m < W + W ? m - W : 0; } else m = ((x % W) + W) % W; return clamp(Math.floor(y / this.cell), 0, this.rows - 1) * this.cols + Math.floor(m / this.cell); }
     wrapX(u) { const W = this.W; if (u >= 0) { if (u < W) { u += W; return u < W + W ? u - W : 0; } } else if (u > -W) { u += W; return u < W ? u : 0; } return ((u % W) + W) % W; }
+    // (vents) the places where dissolved food wells up. A vent: where it is, when it opened and when it closes. ventField() gives the factor on regrowth in every cell
+    // as the vents are now (it is worked out afresh each time the water regrows, from the list and the clock alone, so nothing but the list needs saving).
+    ventOpen(age) { const r = this.rand, R = this.ventRadius, born = this.t - (age || 0); return { x: r() * this.W, y: R + r() * Math.max(1, this.H - 2 * R), born, until: born + this.ventLife * (0.75 + 0.5 * r()) }; }
+    ventInit() { const n = Math.max(1, Math.round(this.W * this.H / this.ventArea)); this.ventList = []; for (let i = 0; i < n; i++) this.ventList.push(this.ventOpen(this.rand() * this.ventLife * 0.5)); this.vf = new Float32Array(this.cols * this.rows); }
+    ventField() { const L = this.ventList, f = this.vf, R = this.ventRadius, c = this.cell, cols = this.cols, rows = this.rows, lean = this.ventLean;
+      for (let i = 0; i < L.length; i++) if (this.t >= L[i].until) L[i] = this.ventOpen(0); // one closes, another opens somewhere else
+      const share = Math.min(0.9, L.length * Math.PI * R * R / (this.W * this.H)), rich = (1 - lean * (1 - share)) / share; f.fill(lean);
+      for (const v of L) { const s = Math.max(0, Math.min(1, (this.t - v.born) / 30, (v.until - this.t) / 30)); if (!(s > 0)) continue; const val = lean + (rich - lean) * s, y0 = Math.max(0, Math.floor((v.y - R) / c)), y1 = Math.min(rows - 1, Math.floor((v.y + R) / c));
+        for (let y = y0; y <= y1; y++) for (let xx = Math.floor((v.x - R) / c); xx <= Math.floor((v.x + R) / c); xx++) { const dx = (xx + 0.5) * c - v.x, dy = (y + 0.5) * c - v.y; if (dx * dx + dy * dy >= R * R) continue; const i = y * cols + ((xx % cols) + cols) % cols; if (val > f[i]) f[i] = val; } }
+      return f; }
+    // how near the nearest vent is (for counting; the world joins left to right)
+    ventDist(x, y) { let m = Infinity; if (this.ventList) for (const v of this.ventList) { let dx = x - v.x; dx -= this.W * Math.round(dx / this.W); const d = Math.hypot(dx, y - v.y); if (d < m) m = d; } return m; }
+    // (nest) matter in the water: how much lies in each cell, and what follows from it for the water there (calm: what the current and the jostling are multiplied by;
+    // stick: the chance per second that a drifting grain stops). Both are worked out once a second, when the matter has also faded a little.
+    matInit() { const n = this.cols * this.rows; this.mat = new Float32Array(n); this.calm = new Float32Array(n).fill(1); this.stick = new Float32Array(n); }
+    // what follows from the matter as it stands, without touching it (a reloaded world must not round away what the running world still holds: a trace of matter below the
+    // cut-off of the next fading step still makes passing grains draw a random number each, and a world reloaded without that trace drew fewer)
+    matFollow() { const m = this.mat, K = this.matCalm; for (let i = 0; i < m.length; i++) { const v = m[i]; if (v > 0) { this.calm[i] = 1 / (1 + v / K); this.stick[i] = this.matStick * v / (v + K); } else { this.calm[i] = 1; this.stick[i] = 0; } } }
+    stepMatter(dt) { const m = this.mat, keep = dt > 0 ? Math.pow(0.5, dt / this.matHalf) : 1, K = this.matCalm; // (matter is not energy anyone can use: what a body spent on it left the books when it was secreted)
+      for (let i = 0; i < m.length; i++) { let v = m[i]; if (v > 0) { const w = v * keep; m[i] = w < 1e-6 ? 0 : w; v = m[i]; /* (read back: what follows from the matter is worked out from the number as it is kept, so a reloaded world works out the same) */ this.calm[i] = 1 / (1 + v / K); this.stick[i] = this.matStick * v / (v + K); } else { this.calm[i] = 1; this.stick[i] = 0; } }
+    }
+    // a grain that has run out its time inside matter: the share of its energy that goes to the dissolved food of that cell (returned; the caller takes it off the grain)
+    compost(f) { const ci = this.cellAt(f.x, f.y), m = this.mat[ci]; if (!(m > 0)) return 0; const e = f.e * m / (m + this.matCalm); this.nut[ci] += e; this.counts.composted = (this.counts.composted || 0) + e; if (this.ledger) { this.ledger.composted = (this.ledger.composted || 0) + e; this.ledger.recycled += e; } return e; } // (in the ledger: the whole grain leaves as before, part of it under 'composted', and that part comes back in under 'recycled')
+    // a body's glands lay down matter where their segments end, as hard as their circuit drives them; the body pays for every unit
+    secrete(o, dt) { const C = A.organs.C, segs = o.b.segs, H = this.H - 0.01; let spent = 0;
+      for (let i = 0; i < segs.length; i++) { const q = segs[i], p = q.p; if (!((p.gland || 0) > 0.02) || !(q.se > 0) || q.gone) continue; const hp = o.hp ? o.hp[i] : 1, rm = (q.r0 + q.r1) / 2, zm = (q.z0 + q.z1) / 2;
+        let amt = C.secrete * Math.PI * rm * zm * q.len * p.gland * hp * q.se * dt; const can = (o.E - spent) / C.matter - 0.02; if (amt > can) amt = can; if (!(amt > 0)) continue;
+        const ci = this.cellAt(q.bx, clamp(q.by, 0, H)); this.mat[ci] += amt; const v = this.mat[ci]; this.calm[ci] = 1 / (1 + v / this.matCalm); this.stick[ci] = this.matStick * v / (v + this.matCalm); spent += amt * C.matter; }
+      if (spent > 0) { o.E -= spent; o.secreted = (o.secreted || 0) + spent; this.counts.secreted = (this.counts.secreted || 0) + spent; if (this.ledger) this.ledger.secreted = (this.ledger.secreted || 0) + spent; } }
     flowAt(x, y) {
-      if (this.regions) { const k = this.flow * this.hFlow[this.cellAt(x, clamp(y, 0, this.H - 0.01))]; return [k * Math.sin(TAU * (y / this.H * 1.5 + this.t / 180)), 0.5 * k * Math.sin(TAU * (x / 160 * 2 + this.t / 130))]; }
+      if (this.regions) { const ci = this.cellAt(x, clamp(y, 0, this.H - 0.01)); let k = this.flow * this.hFlow[ci]; if (this.nest) k *= this.calm[ci]; return [k * Math.sin(TAU * (y / this.H * 1.5 + this.t / 180)), 0.5 * k * Math.sin(TAU * (x / 160 * 2 + this.t / 130))]; }
       if (y >= this.yBottom) return [0, 0];
-      const f = this.flow, k = clamp((this.yBottom - y) / 8, 0, 1);
+      const f = this.nest ? this.flow * this.calm[this.cellAt(x, clamp(y, 0, this.H - 0.01))] : this.flow, k = clamp((this.yBottom - y) / 8, 0, 1);
       return [f * k * Math.sin(TAU * (y / this.yBottom * 1.5 + this.t / 180)), f * 0.5 * k * Math.sin(TAU * (x / this.W * 2 + this.t / 130))];
     }
     // choose a grain class so that each class receives its share of ENERGY (not of count)
@@ -826,18 +933,21 @@
       const every = this.jostleEvery; let n = 0; const ph = this.tick % every, dt4 = dt * every, jit = this.jitter * Math.sqrt(dt4); const yB = this.yBottom, fw = this.flow;
       for (let i = 0; i < this.food.length; i++) {
         const f = this.food[i];
-        if (f.e <= 0 || f.die < this.t) { if (this.ledger && f.e > 0) { this.ledger.expire += f.e; this.grainClass(f.c || String(f.size)).expired += f.e; } continue; }
+        if (f.e <= 0 || f.die < this.t) { if (this.nest && f.e > 0) f.e -= this.compost(f); if (this.ledger && f.e > 0) { this.ledger.expire += f.e; this.grainClass(f.c || String(f.size)).expired += f.e; } continue; }
         if (!f.fixed && i % every === ph) { // (the current of flowAt, written out: no array is made per grain)
-          let vx = 0, vy = 0; if (!(f.y >= yB)) { const k = clamp((yB - f.y) / 8, 0, 1); vx = fw * k * Math.sin(TAU * (f.y / yB * 1.5 + this.t / 180)); vy = fw * 0.5 * k * Math.sin(TAU * (f.x / this.W * 2 + this.t / 130)); }
-          f.x = this.wrapX(f.x + vx * dt4 + (r() + r() + r() - 1.5) * 2 * jit); f.y = clamp(f.y + (vy + this.sink) * dt4 + (r() + r() + r() - 1.5) * 2 * jit, 0.5, this.H - 0.5); if (f.y >= yB) f.fixed = true; }
+          let vx = 0, vy = 0, j2 = jit; if (!(f.y >= yB)) { const k = clamp((yB - f.y) / 8, 0, 1); vx = fw * k * Math.sin(TAU * (f.y / yB * 1.5 + this.t / 180)); vy = fw * 0.5 * k * Math.sin(TAU * (f.x / this.W * 2 + this.t / 130)); }
+          if (this.nest) { const ci = this.cellAt(f.x, f.y), c = this.calm[ci]; vx *= c; vy *= c; j2 = jit * c; if (this.stick[ci] > 0 && r() < this.stick[ci] * dt4) f.fixed = true; } // (nest) water with matter in it moves less, and a grain may catch in it
+          f.x = this.wrapX(f.x + vx * dt4 + (r() + r() + r() - 1.5) * 2 * j2); f.y = clamp(f.y + (vy + this.sink) * dt4 + (r() + r() + r() - 1.5) * 2 * j2, 0.5, this.H - 0.5); if (f.y >= yB) f.fixed = true; }
         this.food[n++] = f; this.grid[this.cellAt(f.x, f.y)].push(f);
       }
       this.food.length = n;
       if (this.tick % 6 === 0) { // dissolved food regrows and spreads
-        const { nut, nut2, cols, rows } = this, k = this.nutrientDiffuse, g = this.nutrientRegrow * dt * 6, wf = this.wave > 0 ? this.waveCols() : null;
+        const { nut, nut2, cols, rows } = this, k = this.still > 0 ? this.nutrientDiffuse / this.still : this.nutrientDiffuse, g = this.nutrientRegrow * dt * 6, wf = this.wave > 0 ? this.waveCols() : null, vf = this.vents ? this.ventField() : null, cm = this.nest ? this.calm : null;
         for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-          const i = y * cols + x, l = y * cols + (x + cols - 1) % cols, rr = y * cols + (x + 1) % cols, u = y ? i - cols : i, d = y < rows - 1 ? i + cols : i;
-          nut2[i] = nut[i] + k * (nut[l] + nut[rr] + nut[u] + nut[d] - 4 * nut[i]) + (wf ? g * wf[x] : g) * (this.nutrientCap - nut[i]);
+          const i = y * cols + x, l = y * cols + (x + cols - 1) % cols, rr = y * cols + (x + 1) % cols, u = y ? i - cols : i, d = y < rows - 1 ? i + cols : i, gw = wf ? g * wf[x] : g;
+          // (nest) water with matter in it mixes less: dissolved food passes between two cells at the usual rate times the smaller of their two calm factors
+          const mix = cm ? k * (Math.min(cm[i], cm[l]) * (nut[l] - nut[i]) + Math.min(cm[i], cm[rr]) * (nut[rr] - nut[i]) + Math.min(cm[i], cm[u]) * (nut[u] - nut[i]) + Math.min(cm[i], cm[d]) * (nut[d] - nut[i])) : k * (nut[l] + nut[rr] + nut[u] + nut[d] - 4 * nut[i]);
+          nut2[i] = nut[i] + mix + (vf ? gw * vf[i] : gw) * (this.nutrientCap - nut[i]);
         }
         if (this.ledger) { let a = 0, b = 0; for (let i = 0; i < nut.length; i++) { a += nut[i]; b += nut2[i]; } this.ledger.regrow += b - a; }
         this.nut = nut2; this.nut2 = nut;
@@ -859,15 +969,15 @@
         for (const p of q.patch) { p.a += (r() - 0.5) * 0.3; p.x = clamp(p.x + Math.cos(p.a) * 0.6 * dt, q.x0 + g.radius, q.x1 - g.radius); p.y = clamp(p.y + Math.sin(p.a) * 0.6 * dt, 8, this.H - 8); }
       }
       for (const c of this.grid) c.length = 0;
-      let n = 0; const sq = Math.sqrt(dt), H = this.H, safe = H - 0.01, hFlow = this.hFlow, hJit = this.hJit, hSettle = this.hSettle;
+      let n = 0; const sq = Math.sqrt(dt), H = this.H, safe = H - 0.01, hFlow = this.hFlow, hJit = this.hJit, hSettle = this.hSettle; const calm = this.nest ? this.calm : null, stick = this.stick;
       for (let i = 0; i < this.food.length; i++) {
         const f = this.food[i];
-        if (f.e <= 0 || f.die < this.t) { if (this.ledger && f.e > 0) { this.ledger.expire += f.e; this.grainClass(f.c || String(f.size)).expired += f.e; } continue; }
+        if (f.e <= 0 || f.die < this.t) { if (calm && f.e > 0) f.e -= this.compost(f); if (this.ledger && f.e > 0) { this.ledger.expire += f.e; this.grainClass(f.c || String(f.size)).expired += f.e; } continue; }
         let ci = this.cellAt(f.x, f.y);
         if (!f.fixed) {
           let vx, vy; // (the current of flowAt, written out; a grain's y is always inside the world, so its cell is the one just found)
-          if (f.y >= 0 && f.y <= safe) { const k = this.flow * hFlow[ci]; vx = k * Math.sin(TAU * (f.y / H * 1.5 + this.t / 180)); vy = 0.5 * k * Math.sin(TAU * (f.x / 160 * 2 + this.t / 130)); } else { const v = this.flowAt(f.x, f.y); vx = v[0]; vy = v[1]; }
-          const jit = this.jitter * hJit[ci] * sq;
+          if (f.y >= 0 && f.y <= safe) { let k = this.flow * hFlow[ci]; if (calm) k *= calm[ci]; vx = k * Math.sin(TAU * (f.y / H * 1.5 + this.t / 180)); vy = 0.5 * k * Math.sin(TAU * (f.x / 160 * 2 + this.t / 130)); } else { const v = this.flowAt(f.x, f.y); vx = v[0]; vy = v[1]; }
+          let jit = this.jitter * hJit[ci] * sq; if (calm) { jit *= calm[ci]; if (stick[ci] > 0 && r() < stick[ci] * dt) f.fixed = true; } // (nest) water with matter in it moves less, and a grain may catch in it
           f.x = this.wrapX(f.x + vx * dt + (r() + r() + r() - 1.5) * 2 * jit); f.y = clamp(f.y + vy * dt + (r() + r() + r() - 1.5) * 2 * jit, 0.5, H - 0.5);
           ci = this.cellAt(f.x, f.y); const st = hSettle[ci]; if (st > 0 && r() < st * dt) f.fixed = true;
         }
@@ -875,10 +985,11 @@
       }
       this.food.length = n;
       if (this.tick % 6 === 0) {
-        const { nut, nut2, cols, rows } = this, k = this.nutrientDiffuse, g = this.nutrientRegrow * dt * 6, wf = this.wave > 0 ? this.waveCols() : null;
+        const { nut, nut2, cols, rows } = this, k = this.still > 0 ? this.nutrientDiffuse / this.still : this.nutrientDiffuse, g = this.nutrientRegrow * dt * 6, wf = this.wave > 0 ? this.waveCols() : null, vf = this.vents ? this.ventField() : null, cm = this.nest ? this.calm : null;
         for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-          const i = y * cols + x, l = y * cols + (x + cols - 1) % cols, rr = y * cols + (x + 1) % cols, u = y ? i - cols : i, d = y < rows - 1 ? i + cols : i;
-          nut2[i] = nut[i] + k * (nut[l] + nut[rr] + nut[u] + nut[d] - 4 * nut[i]) + (wf ? g * wf[x] : g) * this.hRegrow[i] * (this.nutrientCap - nut[i]);
+          const i = y * cols + x, l = y * cols + (x + cols - 1) % cols, rr = y * cols + (x + 1) % cols, u = y ? i - cols : i, d = y < rows - 1 ? i + cols : i, gw = wf ? g * wf[x] : g;
+          const mix = cm ? k * (Math.min(cm[i], cm[l]) * (nut[l] - nut[i]) + Math.min(cm[i], cm[rr]) * (nut[rr] - nut[i]) + Math.min(cm[i], cm[u]) * (nut[u] - nut[i]) + Math.min(cm[i], cm[d]) * (nut[d] - nut[i])) : k * (nut[l] + nut[rr] + nut[u] + nut[d] - 4 * nut[i]); // (nest: see the tank's loop)
+          nut2[i] = nut[i] + mix + (vf ? gw * vf[i] : gw) * this.hRegrow[i] * (this.nutrientCap - nut[i]);
         }
         if (this.ledger) { let a = 0, b = 0; for (let i = 0; i < nut.length; i++) { a += nut[i]; b += nut2[i]; } this.ledger.regrow += b - a; }
         this.nut = nut2; this.nut2 = nut;
@@ -911,6 +1022,7 @@
       const dt = this.dt, C = A.organs.C, P = A.physics, lg = this.ledger;
       this.stepFood(dt);
       if (this.sound) this.stepSound();
+      if (this.nest && this.tick % 30 === 0) this.stepMatter(dt * 30);
       if (this.scent && this.tick % 6 === 0) this.stepScent(dt * 6);
       if (this.vision || this.contact) this.index();
       if (this.contact) this.touch(dt);
@@ -919,6 +1031,7 @@
         if (o.dead) continue;
         const b = o.b; let pr = o.prof;
         const ground0 = this.regions ? this.hGround[this.cellAt(o.cx, clamp(o.cy, 0, this.H - 0.01))] === 1 : o.cy >= this.yBottom, fl = this.flowAt(o.cx, o.cy);
+        if (this.nest) { const m = this.mat[this.cellAt(o.cx, clamp(o.cy, 0, this.H - 0.01))]; if (m > 0) { const h = 1 / (1 + m / this.matHold); fl[0] *= h; fl[1] *= h; } } // (nest) matter holds a body against the current
         let ground = ground0;
         if (this.regions && this.shore > 0) { const L = this.slope(o.cx, true); ground = L > 1e-6; b.env.gravity = 4 * L; } // the load, and with it friction and grip, comes on gradually
         else if (this.regions) b.env.gravity = 4 * this.hWeight[this.cellAt(o.cx, clamp(o.cy, 0, this.H - 0.01))];
@@ -934,13 +1047,15 @@
           }
           if (this.contact && (this.numbSkin || o.numbSkin)) for (let i = 0; i < segs.length; i++) { segs[i].tch = 0; segs[i].torn = 0; }
           if (this.sound && b.hasEar) this.hear(o);
-          b.nerveUse += A.neural.local(b, taste, 1 - o.E / pr.Emax, smA, smB, this.vision, this.contact, this.learn ? dt : 0, this.sound) * dt;
+          b.nerveUse += A.neural.local(b, taste, 1 - o.E / pr.Emax, smA, smB, this.vision, this.contact, this.learn ? dt : 0, this.sound, this.rewire ? dt : 0, !!this.nest) * dt;
+          if (this.nest && b.hasGland) this.secrete(o, dt);
           if (this.sound && b.hasVoice) { if (this.mute || o.mute) { o.voOn = false; o.voL = 0; } else this.voiceOut(o, dt); if ((this.tick + o.id) % 30 === 0 && (o.voN > 0 || o.voOn)) this.voiceNote(o); /* (only bodies that have ever sounded: the record is about when a caller calls, not about who has a voice) */ }
         }
         // a body that cannot move itself is simply carried by the water, and lies still on a stepped floor. On a sloping floor it gets the same physics as any body: the current drags it, the floor holds it by its weight
         if (o.passive && !(ground && this.shore > 0)) { if (!ground) for (let k = 0; k < b.np; k++) { b.x[k] += fl[0] * dt; b.y[k] += fl[1] * dt; } P.pose(b); }
         else P.step(b, dt, this.substeps);
-        if (!P.finite(b)) { o.dead = 'broken'; continue; }
+        if (!P.finite(b) || this.flung(b)) { this.fault(o); o.dead = 'broken'; continue; } // (a fault of the arithmetic, not an event of the world: see flung)
+        this.hasty(o);
         let c = P.com(b);
         if (c[0] < 0 || c[0] >= this.W) { const s = c[0] < 0 ? this.W : -this.W; for (let k = 0; k < b.np; k++) b.x[k] += s; c[0] += s; P.pose(b); }
         if (c[1] < 2 || c[1] > this.H - 2) { const push = (c[1] < 2 ? 2 - c[1] : this.H - 2 - c[1]) * 0.5; for (let k = 0; k < b.np; k++) { b.y[k] += push; b.vy[k] *= 0.5; } c[1] += push; P.pose(b); }
@@ -982,6 +1097,7 @@
         if (this.sound) { const dC = b.ciliaUse - o.cil0, dW = b.work - o.work0; if (dC > 0) this.emit(o.cx, o.cy, o.sp, this.soundWork ? SND.muscle * P.K.cilia * dC * (o.vSelf || 0) : SND.cilia * dC, 'cilia'); if (dW > 0) this.emit(o.cx, o.cy, o.sp, SND.muscle * dW, 'muscle'); }
         if (lg) { lg.basal += pr.basal * dt; lg.work += C.work * (b.work - o.work0); lg.cilia += C.ciliaWork * (b.ciliaUse - o.cil0); lg.nerve += C.spike * (b.nerveUse - o.nerve0); }
         o.E -= pr.basal * dt + C.work * (b.work - o.work0) + C.ciliaWork * (b.ciliaUse - o.cil0) + C.spike * (b.nerveUse - o.nerve0); o.work0 = b.work; o.cil0 = b.ciliaUse; o.nerve0 = b.nerveUse;
+        if (this.rewire && b.wd) { const e = C.synapse * b.wd * dt; o.E -= e; if (lg) lg.basal += e; } // (rewire) upkeep follows the wiring that is there now: less for what has withered, more for what has formed
         if (o.E > pr.Emax) { if (lg) lg.clip += o.E - pr.Emax; if (this.recycle) this.giveBack(o.cx, o.cy, o.E - pr.Emax); o.E = pr.Emax; }
         o.age += dt;
         if (o.E <= 0) { o.dead = 'starved'; continue; }
@@ -1005,7 +1121,7 @@
       }
       for (const o of born) {
         const split = this.mutsplit, mm = this.metamut || split ? (o.g.mut == null ? 1 : o.g.mut) : 1, mw = split ? (o.g.mutW == null ? mm : o.g.mutW) : 1; // (a lineage that comes from the one-gene rule starts with the width it had)
-        let src = o.g, two = 0, mate = null; if (this.mix && o.got) { src = A.genome.recombine(o.g, o.got.g, this.rand, this.sound, this.cast, this.wireLate); two = o.got.id; mate = o.got.g.origin; o.got = null; } // an egg made from two genomes; the material taken up is used
+        let src = o.g, two = 0, mate = null; if (this.mix && o.got) { src = A.genome.recombine(o.g, o.got.g, this.rand, this.sound, this.cast, this.wireLate, this.nest, this.rewire); two = o.got.id; mate = o.got.g.origin; o.got = null; } // an egg made from two genomes; the material taken up is used
         const g = this.rand() < this.mutation * mm ? A.genome.mutate(src, this.rand, split ? mw : this.metamut ? mm : undefined, A.rules.flags(this), split ? 1 : undefined) : two ? src : A.genome.copy(o.g);
         if (split) { if (this.rand() < this.mutation) g.mut = clamp(mm * Math.exp(this.rand.gauss() * 0.15), 0.1, 3); if (this.rand() < this.mutation) g.mutW = clamp(mw * Math.exp(this.rand.gauss() * 0.15), 0.1, 3); } // the two genes drift whether or not this birth mutates
         // born in a world under selection: 'evolved' only if the whole ancestry is; a line started from a designed or explored genome stays marked
@@ -1044,6 +1160,7 @@
       if (this.tick % 900 === 0) {
         this.prune();
         if (this.clades.size > 4000) { let drop = this.clades.size - 3500; for (const [id, c] of this.clades) { if (drop <= 0) break; if (c.ended != null && c.members <= 2) { this.clades.delete(id); drop--; this.cladesDropped = (this.cladesDropped || 0) + 1; } } }
+        this.thin();
         const c = this.census(); this.history.push(c); if (this.history.length > 1500) this.history.splice(0, 300);
         if (this.sound) this.soundFirsts(c);
         const lines = new Set(this.bodies.map(o => o.line)); for (const k of this.liveLines || []) if (!lines.has(k)) this.log('系統 ' + k + ' が絶滅');
@@ -1056,22 +1173,22 @@
     save() {
       return {
         format: 'alife2-world-1', exact: 1, opt: Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, this[k]])), t: this.t, tick: this.tick, nextId: this.nextId, rng: this.rand.state(),
-        nut: Array.from(this.nut), scA: this.scent ? Array.from(this.scA) : undefined, scB: this.scent ? Array.from(this.scB) : undefined, food: this.food.filter(f => f.e > 0).map(f => [f.x, f.y, f.size, f.e, f.fixed ? 1 : 0, f.die]),
+        nut: Array.from(this.nut), scA: this.scent ? Array.from(this.scA) : undefined, scB: this.scent ? Array.from(this.scB) : undefined, mat: this.nest && this.mat ? b64(this.mat) : undefined, ventList: this.vents && this.ventList ? this.ventList : undefined, food: this.food.filter(f => f.e > 0).map(f => [f.x, f.y, f.size, f.e, f.fixed ? 1 : 0, f.die]),
         snd: this.sound && this.snd ? { f: this.snd.map(b64), i: this.sndIn.map(b64), v: this.sndV.map(b64), vi: this.sndVIn.map(b64), aco: this.aco } : undefined,
         patch: this.patch, grainDebt: this.grainDebt || 0, bottomDebt: this.bottomDebt || 0, liveLines: this.liveLines ? [...this.liveLines] : null, regionState: this.regions ? this.regions.map(q => ({ debt: q.debt, patch: q.patch })) : null,
         introductions: this.introductions, counts: this.counts, events: this.events, history: this.history, firsts: this.firsts, pruned: this.pruned, tree: [...this.tree.values()],
         // body plans that only one or two bodies ever had keep their numbers but not their genome (worlds begun before this rule still carry them)
-        clades: [...this.clades.values()].map(c => c.ended != null && c.members <= 2 && c.g ? Object.assign({}, c, { g: null }) : c), cladesDropped: this.cladesDropped || 0,
-        bodies: this.bodies.map(o => { const b = o.b, r = b.segs[0]; return { id: o.id, stage: o.stage, age: o.age, E: o.E, G: o.G, egg: o.egg, grow: o.grow, x: o.cx, y: o.cy, angle: Math.atan2(r.dy, r.dx), life: o.life, eaten: o.eaten, absorbed: o.absorbed, kids: o.kids, path: o.path, born: o.born, home: o.home, v0: o.V0, s0: o.stage0, si: o.seepIn || undefined, so: o.seepOut || undefined, hd: o.held == null ? undefined : o.held, p2: o.p2 || undefined, got: o.got ? [o.got.id, o.got.g] : undefined, vo: o.voN ? [o.voOn ? 1 : 0, o.voN, o.voT || 0, o.voE || 0] : undefined, hp: o.hp || undefined, flesh: o.flesh || undefined, lost: o.lost || undefined,
+        clades: [...this.clades.values()].map(c => c.ended != null && c.members <= 2 && c.g ? Object.assign({}, c, { g: null }) : c), cladesDropped: this.cladesDropped || 0, genomesDropped: this.genomesDropped || undefined, faults: this.faults && this.faults.length ? this.faults : undefined /* (bodies taken out by the safety valve: written only if there are any) */, nearFaults: this.nearFaults && this.nearFaults.length ? this.nearFaults : undefined,
+        bodies: this.bodies.map(o => { const b = o.b, r = b.segs[0]; return { id: o.id, stage: o.stage, age: o.age, E: o.E, G: o.G, egg: o.egg, grow: o.grow, x: o.cx, y: o.cy, angle: Math.atan2(r.dy, r.dx), life: o.life, eaten: o.eaten, absorbed: o.absorbed, kids: o.kids, path: o.path, born: o.born, home: o.home, v0: o.V0, s0: o.stage0, si: o.seepIn || undefined, so: o.seepOut || undefined, hd: o.held == null ? undefined : o.held, p2: o.p2 || undefined, got: o.got ? [o.got.id, o.got.g] : undefined, vo: o.voN ? [o.voOn ? 1 : 0, o.voN, o.voT || 0, o.voE || 0] : undefined, hp: o.hp || undefined, flesh: o.flesh || undefined, lost: o.lost || undefined, secreted: o.secreted || undefined, hs: o.hasty || undefined, tr: o.trembled || undefined,
           sig: b.hasCircuit ? b.segs.map(q => q.a) : undefined,
           st: { x: Array.from(b.x), y: Array.from(b.y), vx: Array.from(b.vx), vy: Array.from(b.vy), t: b.t, work: b.work, heat: b.heat, cilia: b.ciliaUse, nerve: b.nerveUse, om: b.om || 0, th: b.th || 0, loc: b.loc ? Array.from(b.loc) : null, inertia: b.inertia == null ? null : b.inertia, carried: b.carried == null ? null : b.carried, cmd: b.cmd,
-            segs: b.segs.map(q => [q.a, q.m, q.cd, q.ct, q.press, q.target, q.act, q.osc, q.dir, q.mA == null ? null : q.mA, q.mB == null ? null : q.mB, q.v == null ? null : q.v, q.mV == null ? null : q.mV, q.mo == null ? null : q.mo, q.na ? Array.from(q.na) : null, q.na ? [q.nA == null ? null : q.nA, q.nB == null ? null : q.nB, q.nV == null ? null : q.nV] : null].concat(q.nw || q.ate || q.mE != null || q.nE != null ? [q.nw ? Array.from(q.nw) : null, q.ate || 0, q.mE == null ? null : q.mE, q.nE == null ? null : q.nE] : [])), noise: o.noise, wander: o.wander, seen: o.seen || null, sx: o.sx, sy: o.sy, sdt: o.sdt || 0, taxDot: o.taxDot, taxLen: o.taxLen, taxN: o.taxN, work0: o.work0, cil0: o.cil0, nerve0: o.nerve0, nextCost: o.nextCost == null ? null : o.nextCost, nextStage: o.nextStage == null ? null : o.nextStage } }; })
+            segs: b.segs.map(q => [q.a, q.m, q.cd, q.ct, q.press, q.target, q.act, q.osc, q.dir, q.mA == null ? null : q.mA, q.mB == null ? null : q.mB, q.v == null ? null : q.v, q.mV == null ? null : q.mV, q.mo == null ? null : q.mo, q.na ? Array.from(q.na) : null, q.na ? [q.nA == null ? null : q.nA, q.nB == null ? null : q.nB, q.nV == null ? null : q.nV] : null].concat(q.nw || q.ate || q.mE != null || q.nE != null || q.theta != null || q.nz || q.sz ? [q.nw ? Array.from(q.nw) : null, q.ate || 0, q.mE == null ? null : q.mE, q.nE == null ? null : q.nE].concat(q.theta != null || q.nz || q.sz ? [q.theta == null ? null : q.theta] : []).concat(q.nz || q.sz ? [q.nz ? Array.from(q.nz) : null] : []).concat(q.sz ? [Array.from(q.sz)] : []) : [])), /* (the last number: the bend of the segment's joint as its neurons will read it at the next step, which is the bend before the last move, not the one the saved positions give) */ noise: o.noise, wander: o.wander, seen: o.seen || null, sx: o.sx, sy: o.sy, sdt: o.sdt || 0, taxDot: o.taxDot, taxLen: o.taxLen, taxN: o.taxN, work0: o.work0, cil0: o.cil0, nerve0: o.nerve0, nextCost: o.nextCost == null ? null : o.nextCost, nextStage: o.nextStage == null ? null : o.nextStage } }; })
       };
     }
     // Older saves (without `exact`) lack pose, velocities, rhythm phase, sensory memory and birth region: bodies then restart from rest.
     static restore(d) {
       if (!d || d.format !== 'alife2-world-1') throw new Error('not an ALIFE 2.0 world');
-      const w = new World(d.opt); w.introductions = d.introductions; w.t = d.t; w.tick = d.tick; w.nut.set(d.nut); if (w.scent && d.scA) { w.scA.set(d.scA); w.scB.set(d.scB); } w.patch = d.patch; w.counts = Object.assign({}, d.counts); for (const k of ['killed', 'flesh', 'torn', 'stillborn']) if (w.counts[k] == null) w.counts[k] = 0; /* worlds saved before bodies could touch */ w.events = d.events; w.history = d.history; w.firsts = d.firsts; w.pruned = d.pruned || 0; w.clades = new Map((d.clades || []).map(c => [c.id, c])); w.cladesDropped = d.cladesDropped || 0;
+      const w = new World(d.opt); w.introductions = d.introductions; w.t = d.t; w.tick = d.tick; w.nut.set(d.nut); if (w.scent && d.scA) { w.scA.set(d.scA); w.scB.set(d.scB); } if (w.nest && d.mat) { w.mat.set(unb64(d.mat)); w.matFollow(); } if (w.vents && d.ventList) w.ventList = d.ventList.map(v => Object.assign({}, v)); w.patch = d.patch; w.counts = Object.assign({}, d.counts); for (const k of ['killed', 'flesh', 'torn', 'stillborn']) if (w.counts[k] == null) w.counts[k] = 0; /* worlds saved before bodies could touch */ w.events = d.events; w.history = d.history; w.firsts = d.firsts; w.pruned = d.pruned || 0; if (d.faults) w.faults = d.faults; if (d.nearFaults) w.nearFaults = d.nearFaults; w.clades = new Map((d.clades || []).map(c => [c.id, c])); w.cladesDropped = d.cladesDropped || 0; if (d.genomesDropped) w.genomesDropped = d.genomesDropped;
       if (w.sound && d.snd) { w.snd = d.snd.f.map(unb64); w.sndIn = d.snd.i.map(unb64); w.sndV = d.snd.v.map(unb64); w.sndVIn = d.snd.vi.map(unb64); w.aco = Object.assign(w.acoNew(), d.snd.aco || {}); while (w.aco.lis.length < 3) w.aco.lis.push(w.acoNew().lis[0]); for (const c of w.aco.lis) if (!c.ids) c.ids = {}; /* (worlds saved before the notebook grew keep what they had) */ }
       for (const f of d.food) w.food.push({ x: f[0], y: f[1], size: f[2], e: f[3], fixed: !!f[4], die: d.exact ? f[5] : w.t + f[5] });
       if (d.exact) { w.grainDebt = d.grainDebt; w.bottomDebt = d.bottomDebt; if (d.liveLines) w.liveLines = new Set(d.liveLines); if (d.regionState && w.regions) d.regionState.forEach((q, i) => { w.regions[i].debt = q.debt; w.regions[i].patch = q.patch; }); }
@@ -1083,8 +1200,8 @@
         for (const n of d.tree) if (n.g) fill(n.g); for (const c of w.clades.values()) if (c.g) fill(c.g); for (const s of d.bodies) if (s.got && s.got[1]) fill(s.got[1]);
         if (filled) w.log('保存のあとに足された遺伝子を、初期値で補った（' + of + ' 個の遺伝子型に、合わせて ' + filled + ' か所）。古い版で保存した世界を再開したため'); }
       for (const s of d.bodies) {
-        const n = nodes.get(s.id), o = { id: s.id, g: n.g, stage: s.stage, age: s.age, G: s.G, egg: s.egg, grow: s.grow, dead: false, noise: 0, wander: 0, path: s.path, eaten: s.eaten, absorbed: s.absorbed, kids: s.kids, parent: n.parent, line: n.line, gen: n.gen, born: s.born, kind: n.kind, clade: n.clade, sig: s.sig || null, home: s.home || 0, taxDot: 0, taxLen: 0, taxN: 0, V0: s.v0, stage0: s.s0, seepIn: s.si || 0, seepOut: s.so || 0, held: s.hd == null ? undefined : s.hd, p2: s.p2 || 0, got: s.got ? { id: s.got[0], g: s.got[1] } : null, voOn: s.vo ? !!s.vo[0] : false, voN: s.vo ? s.vo[1] : 0, voT: s.vo ? s.vo[2] : 0, voE: s.vo ? s.vo[3] : 0, hp: s.hp || null, flesh: s.flesh || 0, lost: s.lost || 0 };
-        if (n.introduction) o.introduction = n.introduction;
+        const n = nodes.get(s.id), o = { id: s.id, g: n.g, stage: s.stage, age: s.age, G: s.G, egg: s.egg, grow: s.grow, dead: false, noise: 0, wander: 0, path: s.path, eaten: s.eaten, absorbed: s.absorbed, kids: s.kids, parent: n.parent, line: n.line, gen: n.gen, born: s.born, kind: n.kind, clade: n.clade, sig: s.sig || null, home: s.home || 0, taxDot: 0, taxLen: 0, taxN: 0, V0: s.v0, stage0: s.s0, seepIn: s.si || 0, seepOut: s.so || 0, held: s.hd == null ? undefined : s.hd, p2: s.p2 || 0, got: s.got ? { id: s.got[0], g: s.got[1] } : null, voOn: s.vo ? !!s.vo[0] : false, voN: s.vo ? s.vo[1] : 0, voT: s.vo ? s.vo[2] : 0, voE: s.vo ? s.vo[3] : 0, hp: s.hp || null, flesh: s.flesh || 0, secreted: s.secreted || undefined, lost: s.lost || 0 };
+        if (n.introduction) o.introduction = n.introduction; if (s.hs) o.hasty = s.hs; if (s.tr) o.trembled = s.tr;
         const baby = A.organs.profile(A.development.develop(o.g, { stage: o.g.birth, maxSegs: w.maxSegs, pair: w.pair })), C = A.organs.C;
         { const plan = A.development.develop(o.g, { maxSegs: w.maxSegs }); o.full = A.organs.profile(plan); o.gu = w.geneUse(o.g, plan); } o.life = s.life; { const y = w.yolkOf(o.g); o.eggCost = C.eggFixed + baby.buildCost + y * baby.Emax; o.eggE = y * baby.Emax; }
         w.form(o, s.x, s.y, s.angle); o.E = s.E;
@@ -1092,7 +1209,7 @@
         if (st) { // put the body back exactly as it was
           const b = o.b; b.x.set(st.x); b.y.set(st.y); b.vx.set(st.vx); b.vy.set(st.vy); b.t = st.t; b.work = st.work; b.heat = st.heat; b.ciliaUse = st.cilia; b.nerveUse = st.nerve; b.carried = st.carried == null ? undefined : st.carried; b.cmd = st.cmd;
           if (b.rigid && st.loc) { b.om = st.om; b.th = st.th; b.loc.set(st.loc); b.inertia = st.inertia; } // the same numbers, not the same quantities recomputed in another orientation
-          st.segs.forEach((v, i) => { const q = b.segs[i]; q.a = v[0]; q.m = v[1]; q.cd = v[2]; q.ct = v[3]; q.press = v[4]; q.target = v[5]; q.act = v[6]; q.osc = v[7]; q.dir = v[8]; if (v[9] != null) q.mA = v[9]; if (v[10] != null) q.mB = v[10]; if (v[11] != null) q.v = v[11]; if (v[12] != null) q.mV = v[12]; if (v[13] != null) q.mo = v[13]; if (v[14]) { q.na = Float64Array.from(v[14]); q.nb = new Float64Array(q.na.length); } if (v[15]) { if (v[15][0] != null) q.nA = v[15][0]; if (v[15][1] != null) q.nB = v[15][1]; if (v[15][2] != null) q.nV = v[15][2]; } if (v[16]) q.nw = Float64Array.from(v[16]); if (v[17]) q.ate = v[17]; if (v[18] != null) q.mE = v[18]; if (v[19] != null) q.nE = v[19]; });
+          st.segs.forEach((v, i) => { const q = b.segs[i]; q.a = v[0]; q.m = v[1]; q.cd = v[2]; q.ct = v[3]; q.press = v[4]; q.target = v[5]; q.act = v[6]; q.osc = v[7]; q.dir = v[8]; if (v[9] != null) q.mA = v[9]; if (v[10] != null) q.mB = v[10]; if (v[11] != null) q.v = v[11]; if (v[12] != null) q.mV = v[12]; if (v[13] != null) q.mo = v[13]; if (v[14]) { q.na = Float64Array.from(v[14]); q.nb = new Float64Array(q.na.length); } if (v[15]) { if (v[15][0] != null) q.nA = v[15][0]; if (v[15][1] != null) q.nB = v[15][1]; if (v[15][2] != null) q.nV = v[15][2]; } if (v[16]) q.nw = Float64Array.from(v[16]); if (v[17]) q.ate = v[17]; if (v[18] != null) q.mE = v[18]; if (v[19] != null) q.nE = v[19]; if (v[20] != null) q.theta = v[20]; if (v[21]) q.nz = Float64Array.from(v[21]); if (v[22]) q.sz = Float64Array.from(v[22]); });
           A.physics.pose(b); o.cx = s.x; o.cy = s.y;
           Object.assign(o, { noise: st.noise, wander: st.wander, seen: st.seen, sx: st.sx, sy: st.sy, sdt: st.sdt, taxDot: st.taxDot, taxLen: st.taxLen, taxN: st.taxN, work0: st.work0, cil0: st.cil0, nerve0: st.nerve0, nextCost: st.nextCost, nextStage: st.nextStage });
         }
@@ -1140,7 +1257,7 @@
       const d = old.save(), opt = Object.assign({}, d.opt, { map: map || '' }); delete opt.cap; delete opt.founders;
       if (!map) Object.assign(opt, { W: DEFAULTS.W, H: DEFAULTS.H, cap: DEFAULTS.cap, founders: DEFAULTS.founders });
       const fresh = new World(opt), name = m => m ? (MAPS[m] && MAPS[m].name) || m : '小さな水槽';
-      Object.assign(d, { opt: Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, fresh[k]])), nut: Array.from(fresh.nut), food: [], patch: fresh.patch, regionState: null, scA: undefined, scB: undefined, snd: undefined /* (the new map's water starts with its own sound) */, grainDebt: 0, bottomDebt: 0 });
+      Object.assign(d, { opt: Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, fresh[k]])), nut: Array.from(fresh.nut), food: [], patch: fresh.patch, regionState: null, scA: undefined, scB: undefined, mat: undefined /* (the new map's water starts without matter) */, ventList: undefined /* (and with vents of its own) */, snd: undefined /* (the new map's water starts with its own sound) */, grainDebt: 0, bottomDebt: 0 });
       for (const s of d.bodies) { s.x = s.x / old.W * fresh.W; s.y = clamp(s.y / old.H * fresh.H, 2, fresh.H - 2); delete s.st; s.home = 0; }
       const minds = old.keep ? new Map(old.bodies.map(o => [o.id, old.mindOf(o, false)])) : null;
       const w = World.restore(d); if (minds) for (const o of w.bodies) { const m = minds.get(o.id); if (m) w.mindTo(o, m, false); } /* (keep) they land at rest, but with what their nerves held */ w.log('世界を移した：' + name(old.map) + ' → ' + name(map) + '（' + w.bodies.length + ' 個体）'); return w;
@@ -1156,6 +1273,12 @@
         bottom: mean(o => this.isGround(o.cx, o.cy) ? 1 : 0),
         seepShare: mean(o => { const inc = o.absorbed + o.eaten * o.prof.eta + (o.seepIn || 0); return inc > 0 ? (o.seepIn || 0) / inc : 0; }), holding: mean(o => (o.held != null && this.tick - o.held < 30 ? 1 : 0)), grainEaters: (() => { let n = 0, k = 0; for (const o of this.bodies) if (o.age > 60) { n++; const m = o.eaten * o.prof.eta; if (m >= 0.3 * (m + o.absorbed) && m > 0) k++; } return n ? k / n : 0; })(), /* of the bodies older than a minute: those that took 30% or more of their lifetime income through the mouth */ twoParents: mean(o => (o.p2 ? 1 : 0)), carrying: mean(o => (o.got ? 1 : 0)),
         ...(this.sound ? this.soundCensus() : null),
+        // (brain) bodies with a connection that reaches far, bodies with a part of more than four neurons, neurons per body; (rewire) bodies carrying the gene, how much of the
+        // connections that carry it is there now, wiring paid for now against wiring at birth; (nest) matter in the water, cells that hold some, bodies with a gland, energy spent
+        ...(this.brain ? (() => { let far = 0, big = 0, nn = 0; for (const o of this.bodies) { let f = false, m = 0; for (const s of o.b.segs) if (s.p.nn) { nn += s.p.nn.length; if (s.p.nn.length > m) m = s.p.nn.length; if (!f && A.neural.far(s.p.nn)) f = true; } if (f) far++; if (m > 4) big++; } return { farBodies: n ? far / n : 0, bigParts: n ? big / n : 0, neurons: n ? nn / n : 0 }; })() : null),
+        ...(this.rewire ? (() => { let has = 0, z = 0, zn = 0, born = 0, now = 0; for (const o of this.bodies) { let h = false; for (const s of o.b.segs) { if (s.p.nLife) { h = true; if (s.sz) for (let e = 0; e < s.sz.length; e++) if (s.p[A.neural.INPUTS[e]]) { z += s.sz[e]; zn++; } } if (!s.p.nn) continue; const c = A.neural.compile(s.p.nn); if (!c.rewires) continue; h = true; if (s.nz) for (const N of c) for (let e = 0; e < N.life.length; e++) if (N.life[e] !== 0) { z += s.nz[N.off + e]; zn++; } } if (h) has++; born += o.prof.wiring; now += o.prof.wiring + (o.b.wd || 0); } return { rewireBodies: n ? has / n : 0, presence: zn ? z / zn : 0, wiringNow: born ? now / born : 1 }; })() : null),
+        ...(this.vents && this.ventList ? (() => { const R2 = 2 * this.ventRadius; let cells = 0; for (let i = 0; i < this.nut.length; i++) if (this.ventDist((i % this.cols + 0.5) * this.cell, (Math.floor(i / this.cols) + 0.5) * this.cell) < R2) cells++; return { ventNear: mean(o => (this.ventDist(o.cx, o.cy) < R2 ? 1 : 0)), ventWater: cells / this.nut.length }; })() : null), // (vents) bodies within two radii of a vent, and how much of the water that is
+        ...(this.nest && this.mat ? (() => { let m = 0, cells = 0; for (let i = 0; i < this.mat.length; i++) if (this.mat[i] > 0) { m += this.mat[i]; if (this.mat[i] > 0.05) cells++; } return { matter: m, matterCells: cells, glandBodies: mean(o => (o.b.segs.some(q => (q.p.gland || 0) > 0.02) ? 1 : 0)), secreted: this.counts.secreted || 0 }; })() : null),
         castGene: mean(o => (o.g.cast == null ? 0 : o.g.cast)), lateBodies: mean(o => (o.g.parts.some((p, i) => p.nAt > o.g.birth && o.plan.segs.some(q => q.part === i)) ? 1 : 0)) /* (wireLate) bodies some part of which, as it stands in the body now, is born without its circuit */, lateWiring: (() => { let all = 0, late = 0; for (const o of this.bodies) o.g.parts.forEach((p, i) => { if (!o.plan.segs.some(q => q.part === i)) return; const v = A.neural.wiring(p); all += v; if (p.nAt > o.g.birth) late += v; }); return all ? late / all : 0; })() /* share of the wiring, by strength, that is built after birth */, mutGene: mean(o => (o.g.mut == null ? 1 : o.g.mut)), mutWidth: mean(o => (o.g.mutW == null ? (o.g.mut == null ? 1 : o.g.mut) : o.g.mutW)), mutLow: mean(o => ((o.g.mut == null ? 1 : o.g.mut) < 0.3 ? 1 : 0)), plastic: mean(o => (o.g.parts.some(p => p.nn && p.nn.some(q => q.in.some(e => e[2]))) ? 1 : 0)), senseNeurons: mean(o => (o.b.segs.some(q => q.p.nn && q.p.nn.some(n => n.out.length && n.in.some(e => 'cABvtwhjg'.includes(e[0])))) ? 1 : 0)), /* a neuron that reads a sense of its segment and moves something: the least a neuron must do to be more than a constant */ yolkGene: mean(o => this.yolkOf(o.g)), neurons: mean(o => o.b.segs.reduce((a, q) => a + (q.p.nn ? q.p.nn.length : 0), 0)), neuronBodies: mean(o => o.b.segs.some(q => q.p.nn) ? 1 : 0),
         birthV: (l => l.length ? l.reduce((a, o) => a + o.V0, 0) / l.length : 0)(this.bodies.filter(o => o.V0 != null && o.gen > 0)), birthStage: (l => l.length ? l.reduce((a, o) => a + o.stage0, 0) / l.length : 0)(this.bodies.filter(o => o.stage0 != null && o.gen > 0)), birthGene: mean(o => o.g.birth), eggCost: mean(o => o.eggCost), adultV: mean(o => o.full.V),
         partsTotal: mean(o => o.gu.parts), partsReach: mean(o => o.gu.reach), partsUsed: mean(o => o.gu.expr), multiPart: mean(o => o.gu.expr > 1 ? 1 : 0), zoned: mean(o => o.gu.zones > 0 ? 1 : 0), differed: mean(o => o.gu.zones > 0 && o.gu.div > 0.05 ? 1 : 0),
