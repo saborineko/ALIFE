@@ -14,8 +14,8 @@ test('wireGrow: an adult pays what it paid before; the young pay less, by the sh
   for (const k of ['V', 'Emax', 'buildCost', 'gutCap']) assert.strictEqual(b1[k], b0[k]);
 });
 
-test('wireGrow in a world: off by default, not in the catalog of rules, can be switched in a running world, and such a world restores exactly', () => {
-  assert.strictEqual(A.engine.DEFAULTS.wireGrow, 0); assert.ok(!A.rules.catalog.some(r => r.key === 'wireGrow'), 'not offered by the pages');
+test('wireGrow in a world: off by default in the engine, in the catalog of rules, can be switched in a running world, and such a world restores exactly', () => {
+  assert.strictEqual(A.engine.DEFAULTS.wireGrow, 0); { const r = A.rules.catalog.find(q => q.key === 'wireGrow'); assert.ok(r && !r.flag && r.default === 0, 'offered by the pages, off in the engine, no gene of its own'); }
   const mk = o => { const w = new A.engine.World(Object.assign({ seed: 6, founders: 0 }, o)); for (let i = 0; i < 6; i++) w.spawn(wired(), 20 + 10 * i, 30, 0.3, null); return w; };
   const off = mk({}), on = mk({ wireGrow: 1 }); assert.ok(on.bodies[0].prof.basal < off.bodies[0].prof.basal);
   off.enable({ wireGrow: 1 }); assert.strictEqual(off.bodies[0].prof.basal, on.bodies[0].prof.basal, 'switched on in a running world'); off.enable({ wireGrow: 0 }); assert.strictEqual(off.bodies[0].prof.basal, mk({}).bodies[0].prof.basal);

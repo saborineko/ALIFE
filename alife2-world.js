@@ -8,6 +8,9 @@
     const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.id=r.key;
     label.append(input,document.createTextNode(r.label));$('additionalRules').append(label);
   }
+  // (wireGrow) On this page the rule is on unless switched off: new worlds begin with it, and a world resumed from the autosave gets it once (see the end of this file).
+  // The engine's own default stays off, so saved worlds, tools and tests run exactly as before.
+  $('wireGrow').checked = true;
   const readRules = () => A.rules.normalize(Object.fromEntries(A.rules.catalog.map(r=>[r.key,$(r.key).checked?r.on:0])));
   const zc = $('zoom'), zx = zc.getContext('2d'), zoomR = new A.render.Renderer(), thumbR = new A.render.Renderer(), bodyR = new A.render.Renderer();
   let gpuOn = new URLSearchParams(location.search).get('gfx') !== 'cpu';
@@ -606,6 +609,15 @@
       }
     } catch (e) { $('saveNote').textContent = '自動保存を読めなかったので新しい世界を始めた：' + (e && e.message || e); }
     if (!resumed) start();
+    // (wireGrow) a world resumed from the autosave that does not have the rule gets it, unless the rule was switched off by hand on this page. The world as it
+    // was the first time is kept beside the autosave (`before-wireGrow`; open the page with ?before=wireGrow to go back to it: the rule then stays off).
+    try { const OFF = 'alife2_wiregrow_off';
+      $('wireGrow').addEventListener('change', () => { try { if ($('wireGrow').checked) localStorage.removeItem(OFF); else localStorage.setItem(OFF, '1'); } catch (e) {} });
+      if (q.get('before') === 'wireGrow') { const d0 = await dbGet('before-wireGrow'); if (d0 != null) { if (d0.worlds) await openSet(d0.worlds); else openSaved(typeof d0 === 'string' ? d0 : await blobText(d0)); localStorage.setItem(OFF, '1'); $('saveNote').textContent = '規則を入れる前の世界に戻した（' + Math.round(w.t) + ' 秒時点、' + w.bodies.length + ' 個体）。規則は切ったままにする。'; } else $('saveNote').textContent = '規則を入れる前の世界は保存されていない。'; }
+      else if (resumed && !w.wireGrow && !localStorage.getItem(OFF)) { const t0 = Math.round(w.t); if (await dbGet('before-wireGrow') == null) { const d0 = await dbGet('autosave'); if (d0 != null) await dbPut('before-wireGrow', d0); } enableAll({ wireGrow: 1 });
+        $('saveNote').textContent = '自動保存から再開し、「神経の配線の維持費は育ち具合に比例する」規則を有効にした（' + t0 + ' 秒時点）。入れる前の世界は別に保存してある（?before=wireGrow を付けて開くと戻る）。チェックを外せば切れる。'; }
+    } catch (e) { $('saveNote').textContent = '規則を有効にできなかった：' + (e && e.message || e); }
+    $('wireGrow').checked = !!w.wireGrow;
     const pre = Number(q.get('t') || 0); for (let i = 0; i < pre * 30; i++) w.step();
     if (q.get('zoom')) { view.scale = Number(q.get('zoom')); const o = w.bodies.slice().sort((a, b) => b.full.segs - a.full.segs)[0]; if (o) { view.cx = o.cx; view.cy = o.cy; select(o); } }
     runlogStart();
