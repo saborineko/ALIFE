@@ -447,6 +447,8 @@
   // not the world), and how long the work between two frames that is neither a step nor drawing took (the panels, the start of an automatic save). What is
   // left of a gap after the steps, the drawing and that work is time the page did not have at all (the browser, the device, other programs).
   // A browser that freezes a hidden tab says so first (`freeze`): that goes into the record, so a run that ended frozen is not taken for a hang.
+  // The same for a run that ended while the tab was hidden (a phone ends such a page without `pagehide`); a hang that came while hidden would show
+  // again with the page in front, and that one is caught.
   const RL = { key: 'alife2_runlog_', idx: 'alife2_runlog_index', run: null, last: 0, tick: 0, steps: 0, stepMs: 0, stepMax: 0, frames: 0, drawMs: 0, drawMax: 0, gapMax: 0, gapHid: 0, hid: false, restMax: 0, saveMs: 0, saveMB: 0, before: [] };
   const RL_COLS = ['時刻', '世界の秒', '個体数', '体節数', '速度の指定（0 は一時停止）', '世界の秒÷実時間 1 秒', 'コマ÷秒', '1 刻み ms（平均）', '1 刻み ms（最大）', '描画 ms（平均）', '描画 ms（最大）', 'コマの間隔 ms（最大）', 'メモリ MB', 'GPU の描画が失われた回数', 'GPU 正常（1）', '裏（1）', '個体の絵を描き直す間隔（コマ）', '線にする大きさ（ピクセル）', '島', '自動保存 MB', '自動保存 ms', '最大の間隔のあいだ裏か凍結（1）', '表示の更新と保存 ms（最大）'];
   const runlogWrite = () => { if (RL.run && RL.run.recent.length) try { localStorage.setItem(RL.key + RL.run.id, JSON.stringify(RL.run)); } catch (e) {} };
@@ -458,7 +460,7 @@
     try { const id = Date.now(); let gl = ''; try { const g = gpuOn && A.gpu && A.gpu.shared().gl, x = g && g.getExtension('WEBGL_debug_renderer_info'); gl = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : gpuOn ? '' : '使わない設定（?gfx=cpu）'; } catch (e) {}
       RL.run = { id, build: A.version.label, ua: navigator.userAgent, cores: navigator.hardwareConcurrency || 0, gl, opened: discarded ? 'ブラウザが休止させたタブを開き直した' : unclean ? '前回が応答しないまま終わったあと' : '', clean: 0, recent: [], sparse: [], stalls: [] }; } catch (e) { RL.run = null; }
     addEventListener('pagehide', () => { if (RL.run) { RL.run.clean = 1; runlogWrite(); } }); addEventListener('pageshow', e => { if (e.persisted && RL.run) { RL.run.clean = 0; runlogWrite(); } });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) RL.hid = true; });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) RL.hid = true; if (RL.run) { RL.run.back = document.hidden ? Date.now() : 0; runlogWrite(); } }); // (a phone ends a page in the back without a word: the mark tells that end from a hang)
     document.addEventListener('freeze', () => { RL.hid = true; if (RL.run) { RL.run.frozen = Date.now(); runlogWrite(); } }); document.addEventListener('resume', () => { RL.hid = true; if (RL.run && RL.run.frozen) { RL.run.frozen = 0; runlogWrite(); } });
   }
   // called at every frame, and at every beat while the tab is hidden
@@ -484,7 +486,7 @@
   const runlogSay = r => { const l = runlogLast(r); return '始まり ' + rlTime(r.id) + '（' + r.build + '）' + (l ? '、最後の記録 ' + rlTime(l[0]) + '（数字はその前の 10 秒間のもの）：世界の ' + l[1] + ' 秒、' + l[2] + ' 匹、世界の ' + l[5] + ' 秒／実時間 1 秒、' + l[6] + ' コマ／秒、1 刻み 平均 ' + l[7] + '・最大 ' + l[8] + ' ミリ秒、描画 平均 ' + l[9] + '・最大 ' + l[10] + ' ミリ秒、コマの間隔 最大 ' + l[11] + ' ミリ秒' + (l[12] ? '、メモリ ' + l[12] + ' MB' : '') + '、GPU の描画が失われた回数 ' + l[13] + (r.stalls.length ? '。これとは別に、2 秒以上コマが出なかった（または 1 刻みが 1 秒を超えた）10 秒間が ' + r.stalls.length + ' 回：' + r.stalls.slice(-3).map(runlogStall).join('／') + (r.stalls.length > 3 ? '（最後の 3 回）' : '') : '。2 秒以上コマが出なかった 10 秒間は無い') : '、記録は 1 行も無い（10 秒もたなかった）'); };
   function runlogText() {
     const runs = runlogRuns(), out = ['ALIFE 2.0 運転の記録（書き出し ' + rlTime(Date.now()) + '、' + A.version.label + '）。10 秒ごとに 1 行。各運転：10 分に 1 行（古い部分）、止まりかけた行、最後の 15 分。', '「コマの間隔（最大）」が 60000 を超える行は、ページが動いていなかった時間（スリープ、ブラウザによるタブの凍結）。最後の 2 列（最大の間隔のあいだ裏か凍結、表示の更新と保存）は v2.0.78 より後の記録にだけある。', RL_COLS.join('\t')];
-    runs.forEach((r, i) => { const me = RL.run && r.id === RL.run.id; out.push('', '== 運転 ' + (i + 1) + '／' + runs.length + '：' + rlTime(r.id) + ' に開いた。' + r.build + '。' + (me ? 'いま開いているページ' : r.clean ? '応答したまま閉じた' : r.frozen ? 'ブラウザがタブを凍結したまま終わった（' + rlTime(r.frozen) + ' に凍結。固まったのではない）' : '応答しないまま終わった（固まった、落ちた、またはブラウザがタブを休止させた）') + (r.opened ? '。' + r.opened : '') + '。ブラウザ：' + r.ua + '、コア ' + r.cores + '、GPU：' + (r.gl || '不明'));
+    runs.forEach((r, i) => { const me = RL.run && r.id === RL.run.id; out.push('', '== 運転 ' + (i + 1) + '／' + runs.length + '：' + rlTime(r.id) + ' に開いた。' + r.build + '。' + (me ? 'いま開いているページ' : r.clean ? '応答したまま閉じた' : r.frozen ? 'ブラウザがタブを凍結したまま終わった（' + rlTime(r.frozen) + ' に凍結。固まったのではない）' : r.back ? '裏にあるあいだに終わった（' + rlTime(r.back) + ' に裏へ。ブラウザか端末が終わらせた。固まったのではない）' : '応答しないまま終わった（固まった、落ちた、またはブラウザがタブを休止させた）') + (r.opened ? '。' + r.opened : '') + '。ブラウザ：' + r.ua + '、コア ' + r.cores + '、GPU：' + (r.gl || '不明'));
       const rows = (name, l) => { if (l.length) { out.push('-- ' + name + '（' + l.length + ' 行）'); for (const x of l) out.push([rlTime(x[0])].concat(x.slice(1)).join('\t')); } };
       rows('10 分に 1 行', r.sparse); rows('止まりかけた行', r.stalls); rows('最後の 15 分', r.recent);
       if (r.faults && r.faults.length) { out.push('-- この運転のあいだに起きた、物理の計算の不具合（' + r.faults.length + ' 回。時刻、世界の秒、破綻で取り除かれた数、前ぶれの数、最後の 1 匹）'); for (const x of r.faults) out.push([rlTime(x[0]), x[1], x[2], x[3], JSON.stringify(x[4])].join('\t')); } });
@@ -613,7 +615,7 @@
     let resumed = false;
     // The mark above only sees a reload of the same tab. A frozen tab is often closed and the page opened anew: the record of the run tells that
     // too. The last run was not closed while answering, and wrote its last line more than 45 s ago (so it is not a page still open in another tab).
-    RL.before = runlogRuns(); { const pr = RL.before[RL.before.length - 1], l = pr && runlogLast(pr); if (pr && !pr.clean && !pr.frozen && !discarded && l && Date.now() - l[0] > 45000) unclean = true; }
+    RL.before = runlogRuns(); { const pr = RL.before[RL.before.length - 1], l = pr && runlogLast(pr); if (pr && !pr.clean && !pr.frozen && !pr.back && !discarded && l && Date.now() - l[0] > 45000) unclean = true; }
     try {
       if (localStorage.getItem(AUTO) === '1' && !q.get('fresh') && !q.get('t') && !loaded) {
         $('auto').checked = true; const d = await dbGet('autosave');
@@ -646,7 +648,7 @@
     runlogStart();
     if ($('faultlog')) $('faultlog').onclick = () => { const q = faultsOf(); if (!q.F.length && !q.any) { $('saveNote').textContent = 'この世界に、不具合の記録は無い。'; return; } download('alife2-faults-t' + Math.round(w.t) + '.json', faultText(), 'application/json'); $('saveNote').textContent = '不具合の記録を書き出した（破綻 ' + q.F.length + ' 件、前ぶれ ' + q.N.length + ' 件、既知の震え ' + (q.any - q.N.length) + ' 件）。' + (q.nowF.length || q.nowN.length ? 'このファイルを知らせてください。' : ''); };
     if ($('runlog')) { $('runlog').onclick = () => download('alife2-runlog.txt', runlogText(), 'text/plain'); const pr = RL.before[RL.before.length - 1];
-      $('runlogNote').textContent = '運転の記録：ページの様子（世界の時刻、個体数、コマ数、1 刻みと描画の時間、メモリ、GPU の状態）を 10 秒ごとにこの端末に書き残している（最近 5 回ぶん）。固まったあとでも、開き直せば書き出せる。' + (pr ? '前回の運転：' + runlogSay(pr) + '。' + (pr.clean ? '応答したまま閉じた。' : discarded ? 'ブラウザがタブを休止させて終わった。' : pr.frozen ? 'ブラウザがタブを凍結したまま終わった（固まったのではない）。' : '応答しないまま終わった。') : ''); }
+      $('runlogNote').textContent = '運転の記録：ページの様子（世界の時刻、個体数、コマ数、1 刻みと描画の時間、メモリ、GPU の状態）を 10 秒ごとにこの端末に書き残している（最近 5 回ぶん）。固まったあとでも、開き直せば書き出せる。' + (pr ? '前回の運転：' + runlogSay(pr) + '。' + (pr.clean ? '応答したまま閉じた。' : discarded ? 'ブラウザがタブを休止させて終わった。' : pr.frozen ? 'ブラウザがタブを凍結したまま終わった（固まったのではない）。' : pr.back ? '裏にあるあいだに終わった（固まったのではない）。' : '応答しないまま終わった。') : ''); }
     window.ALIFE2_WORLD = { get w() { return w; }, get sel() { return sel; }, get view() { return view; }, select, get runlog() { return RL; } }; document.body.dataset.ready = '1'; requestAnimationFrame(loop);
   })();
 })();
