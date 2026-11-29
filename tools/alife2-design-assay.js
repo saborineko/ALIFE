@@ -22,7 +22,11 @@
 //         all=1 (with inherit=1): every body gets the driven circuit and there is no idle side: what is lost is then lost to mutation and selection alone,
 //         not to mixing with bodies that never had it.
 //         bare=1: the other side gets NO circuit at all on those parts (its own wiring taken out, its nerve tissue left as it is) and so pays nothing for one.
-//         The comparison is then "the circuit, with what it costs, against no circuit": the net worth of having it, not only of using it.)
+//         The comparison is then "the circuit, with what it costs, against no circuit": the net worth of having it, not only of using it.
+//         late=1 (in a world with the rule wireLate): the driven side's circuit is built only in the full-grown body (part gene nAt = 1): the young carry
+//         no circuit and pay for none; they still carry the nerve tissue.
+//         price=<factor>: a what-if, in this process only: every nerve connection costs <factor> times the world's price (C.synapse). The world's files are not changed.
+//         nerves=<factor>: the same for all that a nerve costs: connections (C.synapse), signals (C.spike) and nerve tissue (upkeep.nerve).)
 //        node tools/alife2-design-assay.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
 for (const f of ['development', 'neural', 'physics', 'organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
@@ -53,10 +57,12 @@ if (process.argv[2] === 'report') {
 }
 const [secs, file, design, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), k = Number(kArg), G = A.genome, side = sideArg === 'other' ? 2 : 1;
 if (!(design in NAMES)) { console.error('unknown design: ' + design); process.exit(1); }
+{ const m = setArg && /(?:^|,)price=([^,]+)/.exec(setArg); if (m) A.organs.C.synapse *= Number(m[1]); const n = setArg && /(?:^|,)nerves=([^,]+)/.exec(setArg); if (n) { const f = Number(n[1]); A.organs.C.synapse *= f; A.organs.C.spike *= f; A.organs.C.upkeep.nerve *= f; } } // (before the world is read: a body's upkeep is worked out when it is formed)
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
-let inherit = 0, everyone = 0, bare = 0;
-if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else if (key === 'bare') bare = Number(v); else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
+let inherit = 0, everyone = 0, bare = 0, late = 0;
+if (setArg) { const on = {}; for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'inherit') inherit = Number(v); else if (key === 'all') everyone = Number(v); else if (key === 'bare') bare = Number(v); else if (key === 'late') late = Number(v); else if (key === 'price' || key === 'nerves') continue; else on[key] = Number(v); } w.enable(on); if (on.flow != null) w.flow = on.flow; /* (flow: the strength of the current, which is not a rule the world switches by itself. flow=0: the water stands still) */ }
 if (w.nest) { console.error('the idle side needs a world without the nest rule'); process.exit(1); }
+if (late && !w.wireLate) { console.error('late=1 needs a world with the rule wireLate'); process.exit(1); }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);
 // what is usual in this world, so that the signal of the level designs swings about zero: the median over the bodies, now
 const med = l => { const s = l.slice().sort((a, b) => a - b); return s.length ? s[s.length >> 1] : 0; }, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -70,6 +76,7 @@ function wire(p, driven) {
   else if (design === 'crowd') { p.sA = 1.5; p.sB = 1.5; p.nB = clamp(-1.5 * smell0, -2, 2); out = 1; }
   else if (design === 'flee') { p.sT = 4; out = 1; }
   else if (design === 'hurt') { p.sW = 4; out = 1; }
+  if (late && driven) p.nAt = 1;
   if (turn) { p.nn = [{ b: 1, k: 1, in: [], out: driven ? [['T', turn]] : [] }]; if (driven) p.mTurn = turn; else p.mSec = 2 * turn; } // (a neuron that is always at tanh(1) cancels the signal's resting value tanh(-1): the turn is 0 while the water is steady, about 0.57 when it gets poorer at half the sense's full swing)
   else if (driven) p.mCil = out; else p.mSec = Math.abs(out);
 }
@@ -99,6 +106,6 @@ for (let i = 0; i < 30 * T && w.bodies.length; i++) {
 }
 for (const o of w.bodies) if (o.tag && o._cn > 5) { const m = o._c1 / o._cn; sdS[o.tag] += Math.sqrt(Math.max(0, o._c2 / o._cn - m * m)); sdN[o.tag]++; } // how much one body's cilia drive varied over its own time
 const now = [0, count(1), count(2)], per = (a, j) => a[j] / Math.max(1, life[j]), rate = (n, j) => n / Math.max(1, life[j]) * 1000, two = f => [0, f(1), f(2)];
-console.log(JSON.stringify({ design, world: file.split('/').pop().replace(/\.json(\.gz)?$/, ''), set: setArg || '', T, k, side, inherit, everyone, bare, kept: keptSeries, t: Math.round(w.t), bodies0, given, bodies: w.bodies.length, taste0: +taste0.toFixed(3), smell0: +smell0.toFixed(3), wiringPart, wiring0, share0, shareEnd: share(), series,
+console.log(JSON.stringify({ design, world: file.split('/').pop().replace(/\.json(\.gz)?$/, ''), set: setArg || '', T, k, side, inherit, everyone, bare, late, kept: keptSeries, t: Math.round(w.t), bodies0, given, bodies: w.bodies.length, taste0: +taste0.toFixed(3), smell0: +smell0.toFixed(3), wiringPart, wiring0, share0, shareEnd: share(), series,
   water: two(j => per(water, j)), income: two(j => per(inc, j)), speed: two(j => per(dist, j)), cd: two(j => cdS[j] / Math.max(1, cdN[j])), ct: two(j => ctS[j] / Math.max(1, cdN[j])), cdSd: two(j => sdS[j] / Math.max(1, sdN[j])),
   birth: two(j => rate(births[j], j)), death: two(j => rate(was[j] + births[j] - now[j], j)), bodySeconds: life.slice() }));

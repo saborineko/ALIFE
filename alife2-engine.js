@@ -1101,7 +1101,9 @@
         if (this.sound) { const dC = b.ciliaUse - o.cil0, dW = b.work - o.work0; if (dC > 0) this.emit(o.cx, o.cy, o.sp, this.soundWork ? SND.muscle * P.K.cilia * dC * (o.vSelf || 0) : SND.cilia * dC, 'cilia'); if (dW > 0) this.emit(o.cx, o.cy, o.sp, SND.muscle * dW, 'muscle'); }
         if (lg) { lg.basal += pr.basal * dt; lg.work += C.work * (b.work - o.work0); lg.cilia += C.ciliaWork * (b.ciliaUse - o.cil0); lg.nerve += C.spike * (b.nerveUse - o.nerve0); }
         o.E -= pr.basal * dt + C.work * (b.work - o.work0) + C.ciliaWork * (b.ciliaUse - o.cil0) + C.spike * (b.nerveUse - o.nerve0); o.work0 = b.work; o.cil0 = b.ciliaUse; o.nerve0 = b.nerveUse;
-        if (this.rewire && b.wd) { const e = C.synapse * b.wd * dt; o.E -= e; if (lg) lg.basal += e; } // (rewire) upkeep follows the wiring that is there now: less for what has withered, more for what has formed
+        if (this.rewire && b.wd) { let e = C.synapse * b.wd * dt; if (this.wireGrow && pr.wiring > 0 && pr.wireCost != null) e *= pr.wireCost / (pr.wiring * C.synapse); o.E -= e; if (lg) lg.basal += e; } // (rewire) upkeep follows the wiring that is there now: less for what has withered, more for what has formed
+        // ((wireGrow) at the price this body pays for its wiring now, not at the adult's: a young body that pays a tenth for its connections gets a tenth back for those that
+        // have withered. At the adult's price it got back more than it paid, and its wiring was a source of energy.)
         if (o.E > pr.Emax) { if (lg) lg.clip += o.E - pr.Emax; if (this.recycle) this.giveBack(o.cx, o.cy, o.E - pr.Emax); o.E = pr.Emax; }
         o.age += dt;
         if (o.E <= 0) { o.dead = 'starved'; continue; }
