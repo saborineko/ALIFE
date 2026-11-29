@@ -12,6 +12,9 @@
 //             turned by an angle drawn at random (up to `turn` radians to either side); otherwise it is left alone. No slope, no direction: the least knowledge.
 //   rturn     the control for `klino`: the bodies of this half are turned as often and as far, but who is turned is drawn at random among them every second
 //             (each body's own "poorer than before" is handed to another body of its half), so the turns tell nothing about the water.
+//   hold      once a second the body is put back where it was first seen (a child: where it was laid): it stays in its place whatever the water does.
+//             Perfect anchoring for nothing. With the rule `advect` the water (and what is dissolved in it) then flows past the body; without it nothing changes
+//             for the dissolved food, which stays on the grid anyway. Compared with `none`.
 //   none      left alone.
 // Read like tools/alife2-design-assay.js: the same split is run twice (`other` gives the first way of moving to the other half) and the two runs are compared.
 // Usage: node tools/alife2-oracle.js <seconds> <world.json(.gz)> <wayA> <wayB> run <k> [other|-] [key=value,...]     (one JSON line)
@@ -20,7 +23,7 @@
 //        node tools/alife2-oracle.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
 for (const f of ['development', 'neural', 'physics', 'organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
-const WAYS = { jump: 'いちばん濃いマスへ置く', rjump: '無作為なマスへ置く', steer: '自分の泳ぎで、いちばん濃いほうへ向ける', straight: '自分の泳ぎで、無作為な向きを保つ', grad: '自分の泳ぎで、身体の幅で読める傾きの上りへ向ける', klino: '水が薄くなっていくあいだ、無作為に向きを変える', rturn: '同じ頻度で、水と無関係に向きを変える', none: '何もしない' };
+const WAYS = { jump: 'いちばん濃いマスへ置く', rjump: '無作為なマスへ置く', steer: '自分の泳ぎで、いちばん濃いほうへ向ける', straight: '自分の泳ぎで、無作為な向きを保つ', grad: '自分の泳ぎで、身体の幅で読める傾きの上りへ向ける', klino: '水が薄くなっていくあいだ、無作為に向きを変える', rturn: '同じ頻度で、水と無関係に向きを変える', hold: 'その場に留める（流されない）', none: '何もしない' };
 if (process.argv[2] === 'report') {
   const rows = fs.readFileSync(process.argv[3], 'utf8').split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l)), mean = l => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), sd = l => { const m = mean(l); return l.length > 1 ? Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / (l.length - 1)) : 0; };
   const sg = (x, d) => (x >= 0 ? '+' : '') + x.toFixed(d), pm = (l, d) => sg(mean(l), d) + ' ± ' + (sd(l) / Math.sqrt(l.length)).toFixed(d) + '（' + l.map(x => sg(x, d)).join('、') + '）';
@@ -80,6 +83,7 @@ for (let i = 0; i < 30 * T && w.bodies.length; i++) {
       if (how === 'steer') { const [dc, dr] = target(o, false); if (!dc && !dr) { aimS[j] += 1; aimN[j]++; continue; } want = Math.atan2(dr, dc); }
       else { if (o._dir == null || sec >= o._until) { o._dir = pr() * TAU; o._until = sec + 60; } want = o._dir; }
       const d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) rotate(o, d); const h2 = push(o); if (h2 != null) { aimS[j] += Math.cos(wrapA(want - h2)); aimN[j]++; } }
+    else if (how === 'hold') { if (o._hx == null) { o._hx = o.cx; o._hy = o.cy; } else { let dx = o._hx - o.cx; dx -= w.W * Math.round(dx / w.W); const dy = o._hy - o.cy; if (dx * dx + dy * dy > 1e-12) { shift(o, dx, dy); moved[j] += Math.hypot(dx, dy); } } }
     else if (how === 'grad') { const h = push(o); if (h == null) continue; const want = slope(o); if (want != null) { const d = clamp(wrapA(want - h), -turnMax, turnMax); if (d) { rotate(o, d); moved[j]++; } } aimAt(o, j); }
     else if (how === 'klino' || how === 'rturn') { if (push(o) == null) continue; if (o._turn) { rotate(o, (pr() * 2 - 1) * turnMax); moved[j]++; } aimAt(o, j); } }
 }
