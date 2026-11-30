@@ -9,6 +9,10 @@
 // eggs per adult, deaths by cause.
 // Usage: node tools/alife2-size-assay.js <seconds> <world.json(.gz)> <factor> run <k> [other|-] [key=value,...]     (one JSON line)
 //        settings: rules to switch on (vents=1, advect=1, ...) and numbers of the world (flow, ventArea, ventRadius, ventLean, ventLife, nutrientDiffuse, nutrientRegrow, grainRate)
+//        what-ifs of this tool (in this process only; the world's files are not changed):
+//          keep=1    a grain lasts in proportion to its size (the world's lifetime at size 0.3; a grain of 1.2 lasts four times as long, one of 0.15 half as long)
+//          warm=<s>  the world is first run that many seconds under the settings, before anybody is marked (so that what the settings change has had time to build up)
+//          save=<file.json.gz>  with warm: write the warmed world there and stop (to start several runs from the same warmed world; give them the same settings again)
 //        node tools/alife2-size-assay.js report <lines.txt>
 const fs = require('fs'), zlib = require('zlib'), A = require('../alife2-genome.js');
 for (const f of ['development', 'neural', 'physics', 'organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
@@ -33,9 +37,12 @@ if (process.argv[2] === 'report') {
 const [secs, file, fArg, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), factor = Number(fArg), k = Number(kArg), G = A.genome, C = A.organs.C, side = sideArg === 'other' ? 2 : 1, len = Math.cbrt(factor);
 if (!(factor > 0)) { console.error('factor: how many times the volume (2, 0.5, ...)'); process.exit(1); }
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
+let keep = 0, warm = 0, saveTo = '';
 if (setArg) { const on = {}, NUM = ['flow', 'ventArea', 'ventRadius', 'ventLean', 'ventLife', 'nutrientDiffuse', 'nutrientRegrow', 'grainRate'];
-  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
+  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'keep') keep = Number(v); else if (key === 'warm') warm = Number(v); else if (key === 'save') saveTo = v; else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
   w.enable(on); if (w.vents && w.ventInit && setArg.includes('vent') && !('vents' in on)) w.ventInit(); }
+if (keep) { const add0 = w.addFood.bind(w); w.addFood = (x, y, size, e, fixed, life) => add0(x, y, size, e, fixed, life * size / 0.3); }
+if (warm > 0) { w.rand = G.rng(6000 + k); for (let i = 0; i < 30 * warm && w.bodies.length; i++) w.step(); if (saveTo) { fs.writeFileSync(saveTo, zlib.gzipSync(JSON.stringify(w.save()))); console.log(JSON.stringify({ warmed: warm, t: Math.round(w.t), bodies: w.bodies.length, grains: w.food.length, grainEnergy: Math.round(w.food.reduce((a, f) => a + (f.e || 0), 0)), set: setArg })); process.exit(0); } }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);
 // the factor lives beside the genome, not in it: a genome made from a scaled mother's genome is scaled, whatever it was mixed with
 const F = new WeakMap(), dev0 = A.development.develop;
