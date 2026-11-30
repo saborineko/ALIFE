@@ -1759,7 +1759,7 @@ U-keep x4          n=4 | V c/u 0.498 0.182 | need 0.1128 0.0598 | skin 0.1158 0.
 U-keepnib x2       n=4 | V c/u 0.174 0.123 | need 0.0643 0.0514 | skin 0.0809 0.0683 | grain 0.0053 0.0037 | net 0.0222 0.0208 | net/V 0.127 0.169 | full 0.38 0.43 | adults 0.37 0.44 | eggs 14.5 15.6 | birth 5.52 6.94 | death 5.14 8.12 | bodies 387
 U-keepnib x4       n=4 | V c/u 0.296 0.121 | need 0.0897 0.0507 | skin 0.1060 0.0680 | grain 0.0114 0.0034 | net 0.0282 0.0211 | net/V 0.096 0.174 | full 0.34 0.44 | adults 0.28 0.43 | eggs 13.9 17.0 | birth 4.23 7.44 | death 4.79 7.76 | bodies 357
 --- scores ---
- Scored 04:50 UTC, the size assays under the holding rule (500 s, 2 splits x 2 sides, each world warmed 600 s under its rules):
+ Scored 04:47 UTC, the size assays under the holding rule (500 s, 2 splits x 2 sides, each world warmed 600 s under its rules):
     x2: as it is +1.16 +- 0.30 | holdGrain +0.73 +- 0.06 (+0.79, +0.67; late 60 % +0.10 +- 0.14) | holdGrain + grainKeep +1.63 +- 0.06 (+1.69, +1.56; late +1.24 +- 0.01).
     x4: as it is +0.29 +- 0.41 | holdGrain -0.73 +- 0.08 (-0.81, -0.66; late -1.15 +- 0.02)       | holdGrain + grainKeep +0.92 +- 0.36 (+1.28, +0.55; late +0.23 +- 0.21).
     K5 (x2 under holdGrain higher than as it is by 0.5, 0.45): MISS, and the other way: 0.43 lower.
@@ -1772,3 +1772,51 @@ U-keepnib x4       n=4 | V c/u 0.296 0.121 | need 0.0897 0.0507 | skin 0.1060 0.
     x0.66 of the unchanged side's under holdGrain, x0.85 under both, x0.74 as it is; deaths x0.74, x0.78, x0.72.
     My reading (a guess, not measured): with holding alone the unchanged small bodies gain most (a small gut is filled by one held grain), and the grain stock is eaten down
     (12775 units in the warmed world against 29323 with grainKeep), so the large side gains nothing it did not have. With grainKeep the large grains last and there is stock left.
+
+=== 2026-11-30 what a gut can earn at most against upkeep (<scratch>/meet/gutmax.js; adults, medians) ===
+first body             adults 1 (with a mouth 1) | V 0.393 | gut share of volume 0.500 | eta 0.738 | upkeep at rest 0.062 | gut at most 0.145 | gut at most / upkeep: median 2.343, top tenth 2.343, highest 2.343 | share of adults whose gut at most covers upkeep 1.000 | skin at full water 0.201
+plain-evolved t=3200   adults 220 (with a mouth 220) | V 0.264 | gut share of volume 0.537 | eta 0.747 | upkeep at rest 0.073 | gut at most 0.107 | gut at most / upkeep: median 1.488, top tenth 2.612, highest 4.155 | share of adults whose gut at most covers upkeep 0.682 | skin at full water 0.413
+U-holdkeep t=3800      adults 295 (with a mouth 295) | V 0.218 | gut share of volume 0.479 | eta 0.733 | upkeep at rest 0.075 | gut at most 0.082 | gut at most / upkeep: median 1.052, top tenth 1.799, highest 3.313 | share of adults whose gut at most covers upkeep 0.566 | skin at full water 0.497
+still-evolved t=3200   adults 128 (with a mouth 128) | V 0.279 | gut share of volume 0.665 | eta 0.771 | upkeep at rest 0.067 | gut at most 0.143 | gut at most / upkeep: median 2.242, top tenth 3.087, highest 3.453 | share of adults whose gut at most covers upkeep 0.953 | skin at full water 0.270
+A3-3 t=10000           adults 245 (with a mouth 245) | V 0.133 | gut share of volume 0.543 | eta 0.748 | upkeep at rest 0.075 | gut at most 0.045 | gut at most / upkeep: median 0.595, top tenth 1.129, highest 1.782 | share of adults whose gut at most covers upkeep 0.163 | skin at full water 0.704
+user-t51710 t=51710    adults 52 (with a mouth 52) | V 0.453 | gut share of volume 0.620 | eta 0.764 | upkeep at rest 0.139 | gut at most 0.190 | gut at most / upkeep: median 1.368, top tenth 2.116, highest 2.389 | share of adults whose gut at most covers upkeep 0.865 | skin at full water 1.331
+user-t149262 t=149262  adults 2 (with a mouth 2) | V 4.572 | gut share of volume 0.582 | eta 0.756 | upkeep at rest 1.245 | gut at most 2.012 | gut at most / upkeep: median 1.616, top tenth 1.616, highest 1.616 | share of adults whose gut at most covers upkeep 1.000 | skin at full water 4.594
+=== 2026-11-30 what-if, digestion x10 against x1 in the warmed holdGrain + grainKeep world (<scratch>/meet/meet.js 60 <world> - 240) ===
+--- x1
+after 240 s under -: bodies 830, held grains 266, holders 266
+world 480 x 160, cell 4, bodies 830, grains 10803, grainLife 90, bottomLife 150, nibble 1, grainEnergy 40
+grains now by size: {"2.0":{"n":18,"e":5548,"perArea":0,"lowTenth":0},"1.2":{"n":126,"e":8203,"perArea":0.002,"lowTenth":0},"0.6":{"n":1109,"e":8605,"perArea":0.014,"lowTenth":0.044},"0.15":{"n":6208,"e":836,"perArea":0.081,"lowTenth":0.045},"0.3":{"n":3342,"e":3410,"perArea":0.044,"lowTenth":0.057}}
+bodies: V median 0.123 | extent median 2.271 (q90 3.916) | with a mouth 1 | gape median 0.224 q90 0.439 | gut holds median 0.387 e, q90 1.853 | digest x eta median 0.048 e/s | notices grains within median 1.651 q90 2.226
+  a grain holds: 0.15 -> 0.135, 0.3 -> 1.08, 0.6 -> 8.64 | share of mouthed bodies whose empty gut holds a whole grain of 0.15: 0.776, 0.3: 0.177, 0.6: 0 | whose gape takes 0.15: 0.87, 0.3: 0.37, 0.6: 0.088
+over 60 s: a mouth has some grain within reach 0.145 of the time; one it can swallow whole 0.002 | a mouthed body has a grain at some mouth 0.269 of the time | gut 80% full 0.26, empty 0.646
+  own speed through the water (units/s): median 0.084, q90 0.22 | nearest grain to a mouth (within 3): median 1.086, q10 0.251 | grain energy taken per mouthed body per second 0.0484
+--- x10
+after 240 s under -: bodies 1421, held grains 257, holders 257
+world 480 x 160, cell 4, bodies 1421, grains 10085, grainLife 90, bottomLife 150, nibble 1, grainEnergy 40
+grains now by size: {"2.0":{"n":15,"e":3945,"perArea":0,"lowTenth":0},"1.2":{"n":81,"e":5125,"perArea":0.001,"lowTenth":0},"0.6":{"n":916,"e":6603,"perArea":0.012,"lowTenth":0.053},"0.3":{"n":3251,"e":3213,"perArea":0.042,"lowTenth":0.064},"0.15":{"n":5822,"e":786,"perArea":0.076,"lowTenth":0.054}}
+bodies: V median 0.144 | extent median 2.45 (q90 4.236) | with a mouth 1 | gape median 0.207 q90 0.351 | gut holds median 0.419 e, q90 1.562 | digest x eta median 0.52 e/s | notices grains within median 1.781 q90 2.192
+  a grain holds: 0.15 -> 0.135, 0.3 -> 1.08, 0.6 -> 8.64 | share of mouthed bodies whose empty gut holds a whole grain of 0.15: 0.814, 0.3: 0.174, 0.6: 0 | whose gape takes 0.15: 0.84, 0.3: 0.324, 0.6: 0.047
+over 60 s: a mouth has some grain within reach 0.079 of the time; one it can swallow whole 0.004 | a mouthed body has a grain at some mouth 0.148 of the time | gut 80% full 0.012, empty 0.975
+  own speed through the water (units/s): median 0.089, q90 0.236 | nearest grain to a mouth (within 3): median 1.385, q10 0.42 | grain energy taken per mouthed body per second 0.0704
+--- one minute run directly with the engine option gutRate=10 (bodies, grains, grain energy every 10 s): 804/10519/28291, 881/10160/27160, 959/10007/27054, 1040/9976/26919, 1102/10020/26111, 1160/9667/26054 (from 754 bodies)
+=== 2026-11-30 04:57 UTC. What-if: the gut digests 10 times as fast. Fixed BEFORE any run with it. ===
+Known when written (computed from the residents, <scratch>/meet/gutmax.js): the residents are already half gut by volume (median 0.48-0.62 in four worlds), and a gut with
+food ALWAYS at the mouth earns at most 1.05-1.5 times the body's resting upkeep (median; 0.6 in the all-rules world; 2.3 for the first body). So no body plan can live well on
+grains whatever it does: digestion (1.0 x gut volume per second) is the ceiling. Skin at the water they live in earns about the same with no search at all.
+World-level, the warmed usual-water world under holdGrain + grainKeep, 240 s more and then 60 s measured, digestion x10 against x1 (one run each, rough):
+ G1 grain energy taken per mouthed body per second at least 2 times as large                 p = 0.55
+ G2 bodies at the end at least 20 % more                                                     p = 0.50
+ Added 05:20 UTC. Known by now: one minute of the warmed holdGrain + grainKeep world with digestion x10 (run directly, not the measuring run): bodies 754 -> 1160 and rising,
+ so G2 will be a hit and the world may reach its limit on the number of bodies (1600), where births wait for a death and the oldest bodies in the list lay first.
+ Nothing is known about which bodies gain. The engine option gutRate now exists (not published). Usual-water evolved world warmed 600 s under holdGrain + grainKeep + gutRate 10:
+ G3 the number of bodies at the end of the 600 s is at the limit (1550 or more)                               p = 0.50
+ G4 x2 volume there: D higher than x2 in the world as it is (+1.16) by 0.5 or more                             p = 0.35
+ G5 x4 volume there: D above 0 in both splits                                                                  p = 0.50
+ G6 twice as thick (axis = deep) there: D above 0 in both splits                                               p = 0.40
+ Evolution 3000 s from the usual-water evolved world under the three rules, against as it is (one pair; the as-is run is the one already going):
+ G7 median thickness gene of the root part (adults) at the end higher than as it is                            p = 0.55
+ G8 median volume of adults at least 20 % larger than as it is                                                 p = 0.35
+ G9 the gut's share of adult volume LOWER than as it is (a fast gut needs less of the body)                    p = 0.55
+ Scored 05:25 UTC (the measuring runs; 240 s + 60 s, one run each): bodies after the 240 s 830 -> 1421 (+71 %); grain energy taken per mouthed body per second 0.0484 -> 0.0704 (x1.45);
+    a mouthed body has a grain at some mouth 0.269 -> 0.148 of the time; grain stock 26600 -> 19700; holders 266 (32 %) -> 257 (18 %).
+    G1 (per body 2 times, 0.55): MISS, 1.45 times - the gain went into more bodies, the world as a whole takes 2.5 times as much. G2 (20 % more bodies, 0.50): HIT (+71 %, counted at 240 s).

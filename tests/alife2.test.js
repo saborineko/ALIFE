@@ -1401,6 +1401,31 @@ test('holdGrain: a mouth keeps hold of the grain it tears pieces from; a grain o
     for (let i = 0; i < 300; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save())); }
 });
 
+test('gutRate: a gut digests so many times as fast and nothing else changes; it holds what it held; without the rule nothing differs; saved and loaded the same', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  assert.strictEqual(A.engine.DEFAULTS.gutRate, 0); assert.ok(A.rules.catalog.some(r => r.key === 'gutRate' && r.default === 0 && r.on === 10), 'offered by the pages, off unless chosen; the box sets 10');
+  // one body with a full gut and nothing to eat, in a world as it was, in one with the rule, and in one with the rule at 1 (which is the listed speed)
+  const one = o => { const w = new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, bottomRate: 0, nutrientStart: 0, nutrientRegrow: 0, nutrientDiffuse: 0 }, o)); const b = w.spawn(A.genome.primordial(4), 40, 40, 1, null); b.G = b.prof.gutCap; b.E = 0.3 * b.prof.Emax; return [w, b]; };
+  const [w0, b0] = one({}), [w1, b1] = one({ gutRate: 10 }), [w2, b2] = one({ gutRate: 1 });
+  assert.strictEqual(b1.prof.gutCap, b0.prof.gutCap, 'a gut holds what it held'); assert.strictEqual(b1.prof.digest, b0.prof.digest, 'the body is the same body'); assert.strictEqual(b1.prof.eta, b0.prof.eta);
+  const g = b0.G, e0 = b0.E, e1 = b1.E; w0.step(); w1.step(); w2.step();
+  const d0 = g - b0.G, d1 = g - b1.G;
+  assert.ok(Math.abs(d0 - b0.prof.digest * w0.dt) < 1e-12, 'as it was: digest x dt'); assert.ok(Math.abs(d1 - 10 * d0) < 1e-12, 'with the rule ten times as much leaves the gut in a step: ' + d1 + ' against ' + d0);
+  assert.ok(Math.abs((b1.E - e1) - (b0.E - e0) - 9 * d0 * b0.prof.eta) < 1e-9, 'and what the body gains from it is that much more, at the same efficiency; upkeep is the same');
+  assert.strictEqual(JSON.stringify(w2.save().bodies), JSON.stringify(w0.save().bodies), 'the rule at 1 is the world as it was');
+  // a gut is emptied and no further: 6 s of digestion at the listed speed, 0.6 s at ten times
+  let n0 = 0, n1 = 0; while (b0.G > 1e-12 && n0 < 400) { w0.step(); n0++; } while (b1.G > 1e-12 && n1 < 400) { w1.step(); n1++; }
+  assert.ok(Math.abs((n0 + 1) * w0.dt - 6) < 0.05 && Math.abs((n1 + 1) * w1.dt - 0.6) < 0.05, 'emptied after ' + (n0 + 1) + ' and ' + (n1 + 1) + ' steps'); assert.ok(b0.G >= 0 && b1.G >= 0);
+  // switched in a running world, both ways
+  const [w3, b3] = one({}); w3.enable({ gutRate: 10 }); assert.strictEqual(w3.gutRate, 10); const g3 = b3.G; w3.step(); assert.ok(Math.abs(g3 - b3.G - d1) < 1e-12);
+  w3.enable({ gutRate: 0 }); assert.strictEqual(w3.gutRate, 0); const g4 = b3.G; w3.step(); assert.ok(Math.abs(g4 - b3.G - d0) < 1e-12, 'and back');
+  // a world with residents: it differs from the world without the rule, and saved and loaded it goes on exactly as the world that was not
+  const a = new A.engine.World({ seed: 12, gutRate: 10, nibble: 1 }), c = new A.engine.World({ seed: 12, nibble: 1 }); a.seedWith(A.genome.primordial(12)); c.seedWith(A.genome.primordial(12)); for (let i = 0; i < 600; i++) { a.step(); c.step(); }
+  assert.notStrictEqual(JSON.stringify(a.save().bodies), JSON.stringify(c.save().bodies));
+  const b = A.engine.World.restore(JSON.parse(JSON.stringify(a.save()))); assert.strictEqual(b.gutRate, 10);
+  for (let i = 0; i < 120; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save()));
+});
+
 test('advect: what is dissolved goes to and fro with the tide and is back after one tide; a body that does not swim stays in the same water; without the rule nothing of this', () => {
   for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
   const G = A.genome, empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0, nutrientStart: 1 }, o));

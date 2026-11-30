@@ -19,7 +19,7 @@ const catalog=[
  ['brain','神経系が身体と別に増え、遠くへつながる','b',['wire']],
  ['rewire','使われ方で結合が細る・できる','y',['nerve2']],
  ['nest','分泌した物質が水に残る','q'],
- ['shore','なだらかな境界','',[],24],['wave','豊かさの波','',[],1200],['vents','栄養の湧き場（供給が場所に偏る）'],['still','混ざりにくい水','',[],25],['advect','溶けたものは潮と一緒に動く'],['grainKeep','粒は大きさに比例して長もちする'],['holdGrain','口は削っている粒を離さない','',['nibble']],['nervePrice','神経にかかる費用を 10 分の 1 にする','',[],0.1]
+ ['shore','なだらかな境界','',[],24],['wave','豊かさの波','',[],1200],['vents','栄養の湧き場（供給が場所に偏る）'],['still','混ざりにくい水','',[],25],['advect','溶けたものは潮と一緒に動く'],['grainKeep','粒は大きさに比例して長もちする'],['holdGrain','口は削っている粒を離さない','',['nibble']],['gutRate','胃の消化を 10 倍速くする','',[],10],['nervePrice','神経にかかる費用を 10 分の 1 にする','',[],0.1]
 ].map(([key,label,flag='',requires=[],on=1])=>Object.freeze({key,label,flag,requires:Object.freeze(requires),on,default:0}));
 function normalize(input={}){
  input=input||{};const out={};for(const r of catalog){const v=Number(input[r.key]);out[r.key]=r.on===1?(v?1:0):(Number.isFinite(v)?Math.max(0,Math.min(v,10000)):0);}

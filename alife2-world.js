@@ -542,8 +542,8 @@
   $('allOn').onclick = () => { $('metamut').checked = false; $('mutsplit').checked = false; /* (how readily lineages mutate stays as the world sets it: for long observation) */ for (const r of A.rules.catalog) if(!['metamut','mutsplit','wave','vents','still'].includes(r.key)) $(r.key).checked = true; /* (the wave, the vents and still water are kinds of water, chosen separately) */ $('map').value = 'coast'; fresh(); $('saveNote').textContent = '選択式の規則を有効にして、沿岸の世界を原始個体から始めた（変異の強さの進化だけは入れていない。変異の起きやすさは一定）。'; };
   // Choosing another map moves the living population there (genomes, genealogy and records with it). 「最初から」 starts anew.
   $('map').onchange = () => { const n = w.bodies.length, map = $('map').value; if (!n) return fresh(); start(A.engine.World.transplant(w, map)); $('saveNote').textContent = 'いまの ' + n + ' 個体を、選んだ世界へ移した（遺伝子・系譜・記録ごと）。同じ相対位置に静止して降ろしたので、合わない場所に落ちた個体は死ぬ。原始個体からやり直すなら「最初から」。'; }; $('wave').onchange = () => { enableAll({ wave: $('wave').checked ? 1200 : 0 }); $('saveNote').textContent = 'いまの世界のまま、豊かさの波を' + ($('wave').checked ? '入れた。' : '止めた。') + 'ここから先は、変えなかった場合とは別の歴史になる。'; }; $('shore').onchange = () => { enableAll({ shore: $('shore').checked ? 24 : 0 }); $('saveNote').textContent = 'いまの世界のまま、海域の境界を' + ($('shore').checked ? 'なだらかにした。' : '段差に戻した。') + 'ここから先は、変えなかった場合とは別の歴史になる。'; };
-  // (rules that are simply on or off can be switched in the running world; so can the price of nerves, which is a number the engine can change at any time)
-  const LIVE = r => r.on === 1 || r.key === 'nervePrice';
+  // (rules that are simply on or off can be switched in the running world; so can the price of nerves and the speed of digestion, numbers the engine can change at any time)
+  const LIVE = r => r.on === 1 || r.key === 'nervePrice' || r.key === 'gutRate';
   for (const k of [...A.rules.catalog.filter(LIVE).map(r=>r.key), 'deaf', 'mute']) $(k).onchange = () => {
     if (!$(k).checked) { // disabling a prerequisite disables its dependent rules, too
       const off=new Set([k]);let changed;

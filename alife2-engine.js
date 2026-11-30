@@ -180,6 +180,11 @@
                                           //     ball of the body's volume): the body's own swimming carries both, slower by the grain's share, and the grain's sinking
                                           //     takes both down, slower by the body's share. One grain per body; the hold ends when the grain is eaten or its time is up,
                                           //     when the mouth is held shut or is torn away, or when the body dies. Other mouths can still eat from a held grain.
+    gutRate: 0,                           // > 0 = a gut digests this many times as fast (organs C.digest: 1.0 energy per gut volume per second). 0 = the listed speed.
+                                          //     The viewer's box sets 10. Why: at the listed speed a gut with food ALWAYS at its mouth earns at most 1.0-1.5 times the
+                                          //     body's resting upkeep in bodies that are already half gut (measured on the residents of four evolved worlds; 0.6 in the
+                                          //     all-rules world), so no body plan could live on grains whatever it did, and skin - which needs no search - paid as well.
+                                          //     Animals take in 5-10 times their resting needs when food is there. How much a gut holds (C.gutCap) is not changed.
     advect: 0,                            // 1 = what is dissolved in the water (food, and the two substances bodies leak) is carried sideways with the tide, as bodies and
                                           //     grains are. 0 = the earlier rule: the tide moves bodies and grains, and what is dissolved stays where it is in the world's
                                           //     grid, so a drifting body is swept to and fro over the dissolved food (10 units each way every 90 s in the open sea): it cannot
@@ -459,6 +464,7 @@
       if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.gutRate != null && (o.gutRate > 0 ? o.gutRate : 0) !== this.gutRate) { this.gutRate = o.gutRate > 0 ? o.gutRate : 0; this.log('世界の設定を変更：胃の消化の速さを' + (this.gutRate > 0 ? ' ' + this.gutRate + ' 倍にした（胃に入る量は変わらない）' : '元の速さに戻した')); }
       if (o.holdGrain != null && !!o.holdGrain !== !!this.holdGrain) { this.holdGrain = o.holdGrain ? 1 : 0; if (!this.holdGrain) { for (const f of this.food) if (f.h != null) this.letGo(f); for (const b of this.bodies) b.hold = null; } this.log('世界の設定を変更：口が削っている粒を離さない規則を' + (this.holdGrain ? '有効にした（粒を削って食べる規則が有効な世界でだけ働く）' : '無効にした（つかまれていた粒は、いまの場所からまた水に運ばれる）')); }
       if (o.grainKeep != null && !!o.grainKeep !== !!this.grainKeep) { this.grainKeep = o.grainKeep ? 1 : 0; this.log('世界の設定を変更：粒が大きさに比例して長もちする規則を' + (this.grainKeep ? '有効にした（これから現れる粒から。大きさ 0.3 の粒は今までどおり、1.2 の粒は 4 倍、0.15 の粒は半分の時間で消える）' : '無効にした（これから現れる粒は、大きさによらず同じ時間で消える）')); }
       if (o.advect != null && !!o.advect !== !!this.advect) { this.advect = o.advect ? 1 : 0; this.log('世界の設定を変更：水に溶けたもの（栄養・匂い）が潮と一緒に横へ運ばれる規則を' + (this.advect ? '有効にした' : '無効にした（溶けたものは格子に留まり、身体と粒だけが運ばれる）')); }
@@ -1098,6 +1104,7 @@
 
     step() {
       const dt = this.dt, C = A.organs.C, P = A.physics, lg = this.ledger;
+      const gutRate = this.gutRate > 0 ? this.gutRate : 1; // (gutRate) how fast guts digest in this world
       const nf = this.nervePrice > 0 ? this.nervePrice : 1, spike = nf === 1 ? C.spike : C.spike * nf, syn = nf === 1 ? C.synapse : C.synapse * nf; // (nervePrice) the price of signals and of connections in this world
       this.stepFood(dt);
       if (this.sound) this.stepSound();
@@ -1181,7 +1188,7 @@
           if (this.learn && o.G > g0) s.ate = (s.ate || 0) + (o.G - g0) / pr.gutCap; // (learn) this mouth has just taken something in
           if (this.sound && o.G > g0) this.emit(s.bx, s.by, pitchOfR(s.r1), SND.crunch * (o.G - g0), 'crunch');
         }
-        const dg = Math.min(o.G, pr.digest * dt); o.G -= dg; o.E += dg * pr.eta; if (lg) lg.digest += dg * (1 - pr.eta); if (this.recycle) this.giveBack(o.cx, o.cy, dg * (1 - pr.eta));
+        const dg = Math.min(o.G, gutRate === 1 ? pr.digest * dt : pr.digest * gutRate * dt); o.G -= dg; o.E += dg * pr.eta; if (lg) lg.digest += dg * (1 - pr.eta); if (this.recycle) this.giveBack(o.cx, o.cy, dg * (1 - pr.eta));
         // spending
         if (this.sound) { const dC = b.ciliaUse - o.cil0, dW = b.work - o.work0; if (dC > 0) this.emit(o.cx, o.cy, o.sp, this.soundWork ? SND.muscle * P.K.cilia * dC * (o.vSelf || 0) : SND.cilia * dC, 'cilia'); if (dW > 0) this.emit(o.cx, o.cy, o.sp, SND.muscle * dW, 'muscle'); }
         if (lg) { lg.basal += pr.basal * dt; lg.work += C.work * (b.work - o.work0); lg.cilia += C.ciliaWork * (b.ciliaUse - o.cil0); lg.nerve += spike * (b.nerveUse - o.nerve0); }
