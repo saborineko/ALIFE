@@ -1524,6 +1524,26 @@ test('selfSettle: a body folded on itself comes to rest instead of whirling, and
     assert.ok(cut.speed < 0.05 && cut.ke < 0.01, 'with its muscles cut it lies still: centre ' + cut.speed.toFixed(3) + ' a second, energy of motion ' + cut.ke.toExponential(1));
     assert.ok(cut.worst < 0.05 && live.worst < 0.05, 'its segments keep their length: at worst ' + cut.worst.toFixed(3) + ' and ' + live.worst.toFixed(3) + ' off');
     assert.ok(live.speed < 0.2 && live.ke < 0.05, 'and with its muscles it does not get going either: centre ' + live.speed.toFixed(3) + ' a second, energy of motion ' + live.ke.toExponential(1)); }
+  // 1c. a body that presses its own parts on each other with a muscle (evolved in a fresh world with every rule on, found at t=3580 by putting residents alone in still
+  //     water with their cilia stopped). Two wide plates sit in each other on two short muscled hinges, and the muscles pull them further in. Pressing on what does not
+  //     give moves nothing. As the rule was (v2.0.85, v2.0.86) the body slid at 1 a second: the two sides of an overlap were not moved equally and oppositely (the body's
+  //     centre moved 0.3 a second even with no water), and the speed of going in was left standing although the parts were set back every time, for the water to push on.
+  { const fp = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'pressing-13.json'), 'utf8')), g = G.copy(fp.genome); for (const p of g.parts) p.beat = 0; // (its cilia stopped: only joints are left)
+    const alone = (water, self) => { const w = new A.engine.World(Object.assign({ contact: 1, solid: 1, maxSegs: fp.maxSegs }, still, { selfSettle: 1 })), o = w.spawn(G.copy(g), 80, 40, 1, null), b = o.b, np = b.np;
+      const com = () => { let m = 0, x = 0, y = 0, vx = 0, vy = 0; for (let k = 0; k < np; k++) { m += b.m[k]; x += b.m[k] * b.x[k]; y += b.m[k] * b.y[k]; vx += b.m[k] * b.vx[k]; vy += b.m[k] * b.vy[k]; } return [x / m, y / m, vx / m, vy / m]; };
+      let c0, r0, n = 0, act = 0; const sv = Array.from({ length: np }, () => [0, 0]);
+      for (let i = 0; i < 450; i++) { o.E = o.prof.Emax; if (!water) { b.env.fluid = 0; b.env.gravity = 0; } if (!self) { o.self = null; b.settle = null; } w.step(); assert.ok(o.b === b && !o.dead, 'the body is the one that was put in');
+        if (i === 299) { c0 = com(); r0 = Array.from({ length: np }, (_, k) => [b.x[k] - c0[0], b.y[k] - c0[1]]); }
+        if (i > 299) { const c = com(); for (let k = 0; k < np; k++) { sv[k][0] += b.vx[k] - c[2]; sv[k][1] += b.vy[k] - c[3]; } n++; for (const q of b.segs) act = Math.max(act, Math.abs(q.act)); } }
+      const c1 = com(), T = n / 30; let nowhere = 0; // the largest speed against the body's centre that did not show as a change of place against it
+      for (let k = 0; k < np; k++) nowhere = Math.max(nowhere, Math.hypot(sv[k][0] / n - (b.x[k] - c1[0] - r0[k][0]) / T, sv[k][1] / n - (b.y[k] - c1[1] - r0[k][1]) / T));
+      return { speed: Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / T, nowhere, act, hit: o.selfHit || 0, segs: b.segs.length, rigid: b.rigid }; };
+    const wet = alone(true, true), dry = alone(false, true), free = alone(true, false);
+    assert.ok(wet.segs === 13 && !wet.rigid && wet.hit > 100 && wet.act > 0.9, 'a jointed body whose parts lie in each other, with a muscle pulling as hard as it can: ' + JSON.stringify(wet));
+    assert.ok(free.speed < 0.01, 'without contact within the body its muscles move it nowhere (they hold a pose): ' + free.speed.toFixed(4));
+    assert.ok(dry.speed < 1e-6, 'with no water, nothing outside the body acts on it and its centre of mass stays where it is: ' + dry.speed.toExponential(1) + ' a second');
+    assert.ok(wet.speed < 0.02, 'in still water, pressing its own parts on each other does not move it: ' + wet.speed.toFixed(3) + ' a second');
+    assert.ok(wet.nowhere < 0.02, 'and no part keeps a speed against the rest of the body that leads nowhere: ' + wet.nowhere.toFixed(3)); }
   // 2. the contact holds parts apart: a chain that its own muscles curl up onto itself. As the world was, the parts ended right in each other; with the rule they rest against each other
   { const g = G.create({ parts: [G.part({ len: 1.2, r0: 0.2, r1: 0.2, muscle: 1, range: 1.6, stiff: 0.2, amp: 0.1, bias: 0.9, gut: 0.3, gonad: 0.2 })], links: [G.link({ from: 0, to: 0, at: 1, angle: 0, repeat: 6, scale: 1 })] });
     const curl = selfSettle => { const w = new A.engine.World({ contact: 1, solid: 1, selfSettle, ...still }), o = w.spawn(G.copy(g), 80, 40, 1, null); o.E = o.prof.Emax; let deep = 0, ke = 0, n = 0;

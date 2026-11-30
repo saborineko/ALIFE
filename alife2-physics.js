@@ -340,7 +340,9 @@
     return Math.sqrt(near.x * near.x + near.y * near.y);
   }
   // (selfSettle) A body's own segments that lie in each other, dealt with at the end of every part of a step, when the speeds of that part are known:
-  //   - they are moved apart, and this moving is not speed (the speeds were read before it);
+  //   - they are moved apart, and this moving adds no speed (the speeds were read before it);
+  //   - speed that the moving-apart undid is taken away: where a muscle (or the fitting of the lengths) carries two parts into each other in every part of a step and they
+  //     are set back every time, the speed of going in led nowhere, and is not left standing for the water to push against (see the note at the end of the function);
   //   - if the two places are still coming towards each other, that approach is taken away (they stop against each other; nothing makes them bounce apart).
   // So a contact can stop motion and hold parts apart, and can never start motion. The world's older rule (once at the end of the whole step) gave every overlap a push
   // apart whose size went with the depth of the overlap, whether or not the parts were moving: a body whose build does not let its parts get out of each other (many short,
@@ -348,29 +350,50 @@
   // b.settle: the pairs of segments to look at, as the engine lists them.
   function settleSelf(b, dt) {
     const L = b.settle, segs = b.segs, np = b.np; let moved = false; pose(b);
-    // A particle that is in several overlaps at once is moved by the mean of what they ask, not by their sum: in a heap of fifty wide segments on short stalks the sum was
-    // many times the length of a segment, and tore the body's lengths apart (ten times too long), which the next part of the step then put right as speed.
+    // A particle that is in several overlaps at once is not moved by the sum of what they ask: in a heap of fifty wide segments on short stalks the sum was many times
+    // the length of a segment, and tore the body's lengths apart (ten times too long), which the next part of the step then put right as speed. So every overlap's
+    // moving-apart is divided by the number of overlaps its busiest particle is in. The divisor belongs to the overlap, the same for both of its sides: what one side is
+    // moved one way (mass times distance) the other is moved the other way, along one line, and the body's centre of mass stays where it is. (Until v2.0.86 each particle
+    // was moved by the mean of what was asked of it, a divisor of its own. The two sides of an overlap then no longer cancelled, and every part of a step shifted the whole
+    // body a little: a body that pressed its own parts on each other with a muscle slid through still water at 1 a second without pushing any water, and at 0.3 a second
+    // with no water at all. A fresh world had bodies doing so within 3,600 s.)
     let SX = b.sx, SY = b.sy, SN = b.sn; if (!SX || SX.length !== np) { SX = b.sx = new Float64Array(np); SY = b.sy = new Float64Array(np); SN = b.sn = new Int32Array(np); } else { SX.fill(0); SY.fill(0); SN.fill(0); }
-    const add = (s, t, lx, ly) => { const u = 1 - t, k = s.b; SX[k] += t * b.im[k] * lx; SY[k] += t * b.im[k] * ly; SN[k]++; if (u > 0) for (const [k2, r, i] of s.aw) { SX[k2] += u * b.im[k2] * (r * lx + i * ly); SY[k2] += u * b.im[k2] * (r * ly - i * lx); SN[k2]++; } };
+    let O = b.so, no = 0; if (!O || O.length < 4 * L.length) O = b.so = new Float64Array(4 * L.length); // per overlap: which pair, where on each segment, the moving-apart asked for, its direction
+    const count = (s, t) => { SN[s.b]++; if (t < 1) for (let j = 0; j < s.aw.length; j++) SN[s.aw[j][0]]++; }, busiest = (s, t, c) => { if (SN[s.b] > c) c = SN[s.b]; if (t < 1) for (let j = 0; j < s.aw.length; j++) if (SN[s.aw[j][0]] > c) c = SN[s.aw[j][0]]; return c; };
+    const add = (s, t, lx, ly) => { const u = 1 - t, k = s.b; SX[k] += t * b.im[k] * lx; SY[k] += t * b.im[k] * ly; if (u > 0) for (const [k2, r, i] of s.aw) { SX[k2] += u * b.im[k2] * (r * lx + i * ly); SY[k2] += u * b.im[k2] * (r * ly - i * lx); } };
     for (let k = 0; k < L.length; k += 2) { const p = segs[L[k]], q = segs[L[k + 1]]; if (p.gone || q.gone) continue;
       const ex = q.bx - p.bx, ey = q.by - p.by, far = p.len + q.len + p.r0 + p.r1 + q.r0 + q.r1; if (ex * ex + ey * ey > far * far) continue;
       const d = nearest(p, q, 0, 0), R = p.r0 + (p.r1 - p.r0) * near.s + q.r0 + (q.r1 - q.r0) * near.t; if (d >= R) continue;
       const d0 = d || 1e-6, s1 = near.s, t1 = near.t, nx = near.x / d0, ny = near.y / d0, wp = ease(b, p, s1), wq = ease(b, q, t1), top = Math.max(reach(b, p, s1), reach(b, q, t1)), most = Math.min(R - d, 0.25 * Math.min(p.len, q.len));
       let lam = (R - d) / (wp + wq); if (lam * top > most) lam = most / top; // (no particle is moved by more than the overlap, nor by more than a quarter of the shorter segment)
-      add(p, s1, -lam * nx, -lam * ny); add(q, t1, lam * nx, lam * ny); moved = true;
-      // the speed of the two places towards each other
-      const pa = velA(b, p), qa = velA(b, q), vn = ((qa[0] * (1 - t1) + b.vx[q.b] * t1) - (pa[0] * (1 - s1) + b.vx[p.b] * s1)) * nx + ((qa[1] * (1 - t1) + b.vy[q.b] * t1) - (pa[1] * (1 - s1) + b.vy[p.b] * s1)) * ny;
-      if (vn < 0) { const J = -vn / (wp + wq); impulseAt(b, p, s1, -J * nx, -J * ny); impulseAt(b, q, t1, J * nx, J * ny); } }
+      O[no++] = k; O[no++] = s1; O[no++] = t1; O[no++] = lam * nx; O[no++] = lam * ny; O[no++] = nx; O[no++] = ny; count(p, s1); count(q, t1); moved = true; }
+    if (!moved) return;
     // What was moved apart is at once made to fit the body again (segment lengths, and joint stops where they are hard): where the build of the body does not let two parts
     // get out of each other, they stay in each other as far as it does not. Left for the next part of the step, this fitting would be read as speed there.
     // The fitting is repeated until every segment has its length again to within half a hundredth, eight times at the most. Once was not enough for bodies in which a
     // segment's near end is carried far out to the side of a short parent (a small move of the parent moves it eight times as far): their segments stayed stretched by up to
     // nine tenths, the stretch was read as speed in the next part of the step, and such a body crept at 0.4 a second in still water with its muscles cut.
-    if (moved) { const X = b.x, Y = b.y; for (let k = 0; k < np; k++) if (SN[k]) { X[k] += SX[k] / SN[k]; Y[k] += SY[k] / SN[k]; }
+    { const X = b.x, Y = b.y; let PX = b.px0, PY = b.py0; if (!PX || PX.length !== np) { PX = b.px0 = new Float64Array(np); PY = b.py0 = new Float64Array(np); } PX.set(X); PY.set(Y);
+      for (let j = 0; j < no; j += 7) { const p = segs[L[O[j]]], q = segs[L[O[j] + 1]], s1 = O[j + 1], t1 = O[j + 2], c = busiest(q, t1, busiest(p, s1, 1)), lx = O[j + 3] / c, ly = O[j + 4] / c; add(p, s1, -lx, -ly); add(q, t1, lx, ly); }
+      for (let k = 0; k < np; k++) if (SN[k]) { X[k] += SX[k]; Y[k] += SY[k]; }
       for (let it = 0; it < 8; it++) { lengthsAgain(b, dt); if (it === 7) break; let fits = true;
         for (let q = 0; q < segs.length && fits; q++) { const s = segs[q]; if (s.gone) continue; const aw = s.aw; let ax = 0, ay = 0; for (let j = 0; j < aw.length; j++) { const w = aw[j], k = w[0]; ax += w[1] * X[k] - w[2] * Y[k]; ay += w[1] * Y[k] + w[2] * X[k]; }
           const dx = X[s.b] - ax, dy = Y[s.b] - ay, l = Math.sqrt(dx * dx + dy * dy); if (l > s.len * 1.005 || l < s.len * 0.995) fits = false; }
-        if (fits) break; } }
+        if (fits) break; }
+      // Speed that led nowhere. u: the speeds of this part of the step (read before the settling); d: how far the settling and the fitting moved each particle, per second.
+      // The speeds become u + a d, with one a for the whole body between 0 and 1: the a that leaves the least energy of motion. a = 0 is "the settling is not speed", and is
+      // what a body gets whose parts were set apart without having been moving into each other; a = 1 is "speed is where a particle really went", and is what a body gets
+      // whose muscle carries its parts into each other at every part of a step, only to be set back: its speeds are gone, as they are for anything pressed on what does not
+      // give. The settling moves what it moves equally and oppositely (see above), so no a changes how fast the body as a whole moves or turns, and since a = 0 is allowed
+      // the energy of motion is never more than it was. (Until v2.0.86 the speeds were left as read. A body with two plates built into each other on muscled hinges then kept
+      // plates moving at 1 a second against the rest of the body without their getting anywhere, and the water, which only sees speed, pushed it along at 0.55 a second.)
+      { const M = b.m, VX = b.vx, VY = b.vy, idt = 1 / dt; let ud = 0, dd = 0;
+        for (let k = 0; k < np; k++) { const dx = (X[k] - PX[k]) * idt, dy = (Y[k] - PY[k]) * idt; ud += M[k] * (VX[k] * dx + VY[k] * dy); dd += M[k] * (dx * dx + dy * dy); }
+        if (ud < 0 && dd > 0) { const a = Math.min(1, -ud / dd) * idt; for (let k = 0; k < np; k++) { VX[k] += a * (X[k] - PX[k]); VY[k] += a * (Y[k] - PY[k]); } } }
+      // the speed of the two places of an overlap towards each other, if any is left
+      for (let j = 0; j < no; j += 7) { const p = segs[L[O[j]]], q = segs[L[O[j] + 1]], s1 = O[j + 1], t1 = O[j + 2], nx = O[j + 5], ny = O[j + 6];
+        const pa = velA(b, p), qa = velA(b, q), vn = ((qa[0] * (1 - t1) + b.vx[q.b] * t1) - (pa[0] * (1 - s1) + b.vx[p.b] * s1)) * nx + ((qa[1] * (1 - t1) + b.vy[q.b] * t1) - (pa[1] * (1 - s1) + b.vy[p.b] * s1)) * ny;
+        if (vn < 0) { const J = -vn / (ease(b, p, s1) + ease(b, q, t1)); impulseAt(b, p, s1, -J * nx, -J * ny); impulseAt(b, q, t1, J * nx, J * ny); } } }
   }
   // the lengths of the segments put right (the same passes as in a part of a step), for selfSettle
   function lengthsAgain(b, dt) { const X = b.x, Y = b.y, IM = b.im, segs = b.segs;
