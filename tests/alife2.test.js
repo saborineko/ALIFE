@@ -1468,6 +1468,33 @@ test('slit: a mouth opens as wide as its tip and as high as the body is thick th
     for (let i = 0; i < 120; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save())); }
 });
 
+test('fairCap: at the limit on the number of bodies the parents who lay are drawn by lot, not taken in order of birth; with room for every egg nothing changes; saved and loaded the same', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome;
+  assert.strictEqual(A.engine.DEFAULTS.fairCap, 0); assert.ok(A.rules.catalog.some(r => r.key === 'fairCap' && r.default === 0 && r.on === 1), 'offered by the pages, off unless chosen');
+  // 20 adults, each with a finished egg, in a world that has room for 3 more bodies: who lays in the next step?
+  const lay = (fairCap, seed, cap) => { const w = new A.engine.World({ seed, founders: 0, cap: cap == null ? 23 : cap, fairCap, grainRate: 0, bottomRate: 0, mutation: 0 }); const L = [];
+    for (let i = 0; i < 20; i++) { const o = w.spawn(G.primordial(1), 20 + i * 6, 40, 1, null); o.E = o.prof.Emax; o.egg = o.eggCost; L.push(o); }
+    const kids = L.map(o => o.kids), b0 = w.counts.blocked; w.step(); return { who: L.map((o, i) => o.kids - kids[i]), blocked: w.counts.blocked - b0, bodies: w.bodies.length, w, L }; };
+  // as the world was: always the first three of the list
+  for (const seed of [1, 2, 3]) { const r = lay(0, seed); assert.deepStrictEqual(r.who, [1, 1, 1].concat(new Array(17).fill(0)), 'the three oldest'); assert.strictEqual(r.blocked, 17); assert.strictEqual(r.bodies, 23); }
+  // with the rule: three lay, seventeen wait, and over many worlds every place in the list lays about as often (3 in 20)
+  { const N = 160, n = new Array(20).fill(0); for (let seed = 1; seed <= N; seed++) { const r = lay(1, seed); assert.strictEqual(r.who.reduce((a, b) => a + b, 0), 3); assert.strictEqual(r.blocked, 17); assert.strictEqual(r.bodies, 23); r.who.forEach((k, i) => { n[i] += k; }); }
+    for (let i = 0; i < 20; i++) assert.ok(n[i] > 6 && n[i] < 48, 'place ' + i + ' of the list laid ' + n[i] + ' times of ' + N + ' (24 expected)');
+    assert.ok(Math.abs(n.slice(0, 10).reduce((a, b) => a + b, 0) - 240) < 60, 'the older half and the younger half lay as often'); }
+  // a parent that was not drawn keeps its egg and may be drawn in the next step; no room at all: nobody lays
+  { const r = lay(1, 5); const waited = r.L.filter((o, i) => !r.who[i]); assert.ok(waited.every(o => o.egg >= o.eggCost)); const none = lay(1, 5, 20); assert.strictEqual(none.who.reduce((a, b) => a + b, 0), 0); assert.strictEqual(none.blocked, 20); assert.strictEqual(lay(1, 5, 0).who.reduce((a, b) => a + b, 0), 0); }
+  // room for every egg: with the rule the world is the world without it, step for step (a world that grows from its first bodies and stays under its limit)
+  { const run = fairCap => { const w = new A.engine.World({ seed: 12, fairCap, nibble: 1, cap: 100000 }); w.seedWith(G.primordial(12)); for (let i = 0; i < 3000; i++) w.step(); assert.strictEqual(w.counts.blocked, 0); assert.ok(w.counts.births > 5, 'eggs were laid: ' + w.counts.births); const d = w.save(); return JSON.stringify([d.bodies, d.food, d.nut, d.counts, d.rng]); };
+    assert.strictEqual(run(1), run(0)); }
+  // a world at its limit with the rule: it differs from the world without it; switched in a running world; saved and loaded it goes on exactly as the world that was not
+  { const mk = fairCap => { const w = new A.engine.World({ seed: 12, fairCap, nibble: 1, cap: 40 }); w.seedWith(G.primordial(12)); for (let i = 0; i < 16000; i++) w.step(); return w; }; // (long enough for bodies to die at the limit, so that places come free)
+    const a = mk(1), c = mk(0); assert.ok(a.counts.blocked > 0 && c.counts.blocked > 0, 'both were at the limit: ' + a.counts.blocked + ', ' + c.counts.blocked); assert.ok(a.counts.births > 45 && c.counts.births > 45, 'and places came free and were taken: ' + a.counts.births + ', ' + c.counts.births); assert.notStrictEqual(JSON.stringify(a.save().bodies), JSON.stringify(c.save().bodies));
+    c.enable({ fairCap: 1 }); assert.strictEqual(c.fairCap, 1); c.enable({ fairCap: 0 }); assert.strictEqual(c.fairCap, 0);
+    const b = A.engine.World.restore(JSON.parse(JSON.stringify(a.save()))); assert.strictEqual(b.fairCap, 1);
+    for (let i = 0; i < 300; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save())); }
+});
+
 test('advect: what is dissolved goes to and fro with the tide and is back after one tide; a body that does not swim stays in the same water; without the rule nothing of this', () => {
   for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
   const G = A.genome, empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0, nutrientStart: 1 }, o));

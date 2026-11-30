@@ -2028,3 +2028,30 @@ Not known: anything from a run. Two runs each (random numbers 1 and 2): slit alo
     grain energy per body-second 0.0728. K15 (thickness gene higher under the two rules, 0.55): MISS (0.120 both). K7-K9 were about holdGrain alone, whose run is paused: not scored.
     Not predicted in these words: under the two rules the adults are 3.7 times the volume of the untreated run's and the living matter 4.5 times. One pair; the spread between untreated runs is not known here.
     Added 09:40 UTC: share of adults with the thickness gene above 0.15, the ten runs without slit: 0.05 0.00 0.04 0.03 (as it is), 0.00 0.08 0.15 0.05 (four rules), 0.12 0.02 (no fast gut); slit alone 0.03 0.03; four rules + slit 0.55 0.11. One of the two is outside the range of the ten.
+
+=== 2026-11-30 who lays at the limit on bodies (<scratch>/dflt/senior.js 300 500 200 1) ===
+settled: t 500, bodies 300 of 300, blocked so far 1145969, births 536
+as it was   | eggs laid 68 in 200 s | parents waiting with a finished egg (mean over the seconds) 128.7 | blocked 773749 | place of the laying parent among adults by age (0 youngest, 1 oldest): median 0.97, lowest tenth 0.85 | eggs from the younger half of adults 0.00 | age of the laying parent: median 414 s | adults that laid at least once 37 of 259 seen | bodies at the end 300, adults 207, median age of adults 260
+by lot      | eggs laid 75 in 200 s | parents waiting with a finished egg (mean over the seconds) 135.5 | blocked 798805 | place of the laying parent among adults by age (0 youngest, 1 oldest): median 0.53, lowest tenth 0.14 | eggs from the younger half of adults 0.47 | age of the laying parent: median 169 s | adults that laid at least once 62 of 269 seen | bodies at the end 300, adults 212, median age of adults 259
+--- the four fresh all-on worlds (coast, limit 1600; slit 0/1, seeds 1/2), one line every 300 s, stopped at t = 900-1200 (<scratch>/dflt/boot2.js) ---
+{"slit":0,"seed":1,"t":300,"n":929,"adults":317,"V":0.393,"Vq90":0.63,"depth":1,"depthQ10":1,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":1190}
+{"slit":0,"seed":1,"t":600,"n":1225,"adults":469,"V":0.393,"Vq90":0.66,"depth":1,"depthQ10":0.692,"depthQ90":1,"atFloor":0,"below05":0.02,"segs":1,"gape":0.29,"blocked":0,"births":3414}
+{"slit":0,"seed":1,"t":900,"n":1599,"adults":778,"V":0.406,"Vq90":0.72,"depth":1,"depthQ10":0.631,"depthQ90":1,"atFloor":0,"below05":0.01,"segs":1,"gape":0.29,"blocked":1042712,"births":7070}
+{"slit":0,"seed":1,"t":1200,"n":1599,"adults":672,"V":0.45,"Vq90":0.77,"depth":1,"depthQ10":0.631,"depthQ90":1.044,"atFloor":0.01,"below05":0.03,"segs":1,"gape":0.29,"blocked":1324889,"births":11496}
+{"slit":0,"seed":2,"t":300,"n":827,"adults":278,"V":0.393,"Vq90":0.66,"depth":1,"depthQ10":0.954,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":1144}
+{"slit":0,"seed":2,"t":600,"n":1074,"adults":388,"V":0.393,"Vq90":0.68,"depth":1,"depthQ10":0.897,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":3358}
+{"slit":0,"seed":2,"t":900,"n":1600,"adults":623,"V":0.393,"Vq90":0.8,"depth":1,"depthQ10":0.927,"depthQ90":1.009,"atFloor":0,"below05":0.01,"segs":1,"gape":0.295,"blocked":203063,"births":7244}
+{"slit":1,"seed":1,"t":300,"n":673,"adults":254,"V":0.393,"Vq90":0.42,"depth":1,"depthQ10":0.864,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":931}
+{"slit":1,"seed":1,"t":600,"n":1555,"adults":573,"V":0.393,"Vq90":0.72,"depth":1,"depthQ10":0.794,"depthQ90":1,"atFloor":0,"below05":0.01,"segs":1,"gape":0.29,"blocked":2965,"births":3875}
+{"slit":1,"seed":1,"t":900,"n":1497,"adults":567,"V":0.428,"Vq90":0.83,"depth":1,"depthQ10":0.707,"depthQ90":1,"atFloor":0,"below05":0.01,"segs":1,"gape":0.29,"blocked":410825,"births":7770}
+{"slit":1,"seed":1,"t":1200,"n":1325,"adults":492,"V":0.456,"Vq90":0.92,"depth":1,"depthQ10":0.705,"depthQ90":1.034,"atFloor":0,"below05":0,"segs":1,"gape":0.286,"blocked":410825,"births":11553}
+{"slit":1,"seed":2,"t":300,"n":740,"adults":261,"V":0.393,"Vq90":0.59,"depth":1,"depthQ10":1,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":978}
+{"slit":1,"seed":2,"t":600,"n":1528,"adults":560,"V":0.393,"Vq90":0.9,"depth":1,"depthQ10":0.872,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":4659}
+{"slit":1,"seed":2,"t":900,"n":1565,"adults":577,"V":0.472,"Vq90":0.98,"depth":1,"depthQ10":0.803,"depthQ90":1,"atFloor":0,"below05":0,"segs":2,"gape":0.29,"blocked":325899,"births":9210}
+ (11:10 UTC) N1-N3 not scored: the four runs were stopped at t = 900-1200 of 1500. Two reasons. They sat at the limit on bodies (1497-1600) from t = 600-900 on, where the oldest
+    parents lay first - measured directly since (see below) - so they no longer say what a new world will do once that is put right; and at 1500 s thickness had not begun to move in any
+    of them (median 1.0; thinnest tenth 0.63-0.93), with or without slit: the window was too short, which I should have seen from the earlier world (thinning began after 3000 s).
+ Measured 11:08 UTC, not predicted: a fresh all-on world with a limit of 300 bodies, settled 500 s, then 200 s as it was and 200 s with the laying parents drawn by lot (same world):
+    as it was: 68 eggs; the laying parent's place among the adults by age (0 youngest, 1 oldest): median 0.97, lowest tenth 0.85; eggs from the younger half of the adults: none;
+    median age of the laying parent 414 s (of all adults 260 s); 37 of 259 adults laid at all; 129 parents waiting with a finished egg at any moment.
+    by lot: 75 eggs; place: median 0.53, lowest tenth 0.14; from the younger half 0.47; median age of the laying parent 169 s; 62 of 269 adults laid.

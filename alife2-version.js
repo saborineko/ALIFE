@@ -1,7 +1,7 @@
 // ALIFE 2.0 build number. Written by tools/alife2-bump.js; do not edit by hand.
 (function (G) {
   const A = G.ALIFE2 = G.ALIFE2 || {};
-  A.version = { build: 83, label: 'v2.0.83', at: '2026-11-30T09:27:06.343Z', when: '2026-11-30 09:27 UTC', note: "このページの新しい世界は「全部入り」で始まる。規則のチェック箱は 1 つの折りたたみにまとめた（見出しに、いくつ有効か・何を外しているかが出る）。入れないのは、変異の強さの進化 2 つと水の種類 3 つだけ。口の開きは幅 × 厚さ（slit）も全部入りに含めた。エンジンの既定は切のままで、保存済みの世界は今までどおり" };
+  A.version = { build: 84, label: 'v2.0.84', at: '2026-11-30T11:34:38.647Z', when: '2026-11-30 11:34 UTC', note: "選べる規則を 1 つ足した（このページの新しい世界では有効）：個体数の上限では、産む親をくじで決める（fairCap）。上限に当たると、卵を持つ親のうち最年長から産んでいた（測定：若い半分の成体が産んだ卵は 0%）。新しい食べ物の規則で全部入りの世界は上限に張りつくので、この歪みが表に出ていた。上限に当たらない世界は何も変わらない。いまの世界に入れるには、規則の箱を開いてこの 1 つにチェックを入れる" };
   // shown in the reader's own time zone
   const local = () => { try { return new Date(A.version.at).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }); } catch (e) { return A.version.when; } };
   if (typeof document !== 'undefined') addEventListener('DOMContentLoaded', () => { for (const e of document.querySelectorAll('[data-alife2-version]')) e.textContent = A.version.label + '（' + local() + (A.version.note ? '・' + A.version.note : '') + '）'; });

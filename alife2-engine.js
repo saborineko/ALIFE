@@ -185,6 +185,11 @@
                                           //     body's resting upkeep in bodies that are already half gut (measured on the residents of four evolved worlds; 0.6 in the
                                           //     all-rules world), so no body plan could live on grains whatever it did, and skin - which needs no search - paid as well.
                                           //     Animals take in 5-10 times their resting needs when food is there. How much a gut holds (C.gutCap) is not changed.
+    fairCap: 0,                           // 1 = when the world is at its limit on the number of bodies, which of the parents with a finished egg lay is drawn by lot. As the
+                                          //     world was, parents were asked in the order of the list of bodies, which is the order of birth: the oldest with an egg laid,
+                                          //     the others kept their egg and waited. Measured in fresh worlds with every rule on: about 116 parents waiting at each step for
+                                          //     0.4 places, so only the oldest third or so of the adults ever laid, again and again. With the rule every waiting parent has
+                                          //     the same chance at each step. A world that has room for every egg goes exactly as before.
     slit: 0,                              // 1 = the opening of a mouth is as wide as the tip of its segment and as high as the segment is thick there. As the world was,
                                           //     a mouth was a round opening as wide as the tip whatever the thickness, so a body as thin as paper tore and swallowed as
                                           //     much as a round one: thickness out of the plane was nothing but a cost, and the gene for it sat at its lowest allowed
@@ -471,6 +476,7 @@
       if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.fairCap != null && !!o.fairCap !== !!this.fairCap) { this.fairCap = o.fairCap ? 1 : 0; this.log('世界の設定を変更：個体数の上限で、産む親をくじで決める規則を' + (this.fairCap ? '有効にした（卵を持って待っている親は、毎刻み同じ確率で産む）' : '無効にした（古い個体から先に産む、以前の順番に戻る）')); }
       if (o.slit != null && !!o.slit !== !!this.slit) { this.slit = o.slit ? 1 : 0; this.log('世界の設定を変更：口の開きを幅 × 厚さにする規則を' + (this.slit ? '有効にした（薄い身体の口は細い隙間になる。厚さが幅と同じ身体は今までどおり）' : '無効にした（口は厚さによらず、先端の幅の丸い開きに戻る）')); }
       if (o.gutRate != null && (o.gutRate > 0 ? o.gutRate : 0) !== this.gutRate) { this.gutRate = o.gutRate > 0 ? o.gutRate : 0; this.log('世界の設定を変更：胃の消化の速さを' + (this.gutRate > 0 ? ' ' + this.gutRate + ' 倍にした（胃に入る量は変わらない）' : '元の速さに戻した')); }
       if (o.holdGrain != null && !!o.holdGrain !== !!this.holdGrain) { this.holdGrain = o.holdGrain ? 1 : 0; if (!this.holdGrain) { for (const f of this.food) if (f.h != null) this.letGo(f); for (const b of this.bodies) b.hold = null; } this.log('世界の設定を変更：口が削っている粒を離さない規則を' + (this.holdGrain ? '有効にした（粒を削って食べる規則が有効な世界でだけ働く）' : '無効にした（つかまれていた粒は、いまの場所からまた水に運ばれる）')); }
@@ -1117,6 +1123,7 @@
       const dt = this.dt, C = A.organs.C, P = A.physics, lg = this.ledger;
       const gutRate = this.gutRate > 0 ? this.gutRate : 1; // (gutRate) how fast guts digest in this world
       const slit = !!this.slit; // (slit) a mouth's opening is width x thickness
+      const fair = !!this.fairCap, ready = fair ? [] : null; // (fairCap) parents with a finished egg in this step
       const nf = this.nervePrice > 0 ? this.nervePrice : 1, spike = nf === 1 ? C.spike : C.spike * nf, syn = nf === 1 ? C.synapse : C.synapse * nf; // (nervePrice) the price of signals and of connections in this world
       this.stepFood(dt);
       if (this.sound) this.stepSound();
@@ -1224,10 +1231,16 @@
         } else if (pr.gonadRate > 0 && o.E > C.reproReserve * pr.Emax) {
           const put = Math.max(0, Math.min(pr.gonadRate * dt, o.E - C.reproReserve * pr.Emax, o.eggCost - o.egg)); o.E -= put; o.egg += put;
           if (o.egg >= o.eggCost) {
-            if (this.bodies.length + born.length >= this.cap) this.counts.blocked++;
+            if (fair) ready.push(o); // (fairCap) who lays is settled below, when every body has had its turn
+            else if (this.bodies.length + born.length >= this.cap) this.counts.blocked++;
             else { o.egg -= o.eggCost; o.kids++; born.push(o); }
           }
         }
+      }
+      if (fair && ready.length) { // (fairCap) room for every egg: all lay, in the order of the list, as before. Not room for all: the ones who lay are drawn by lot, the others wait
+        const room = Math.max(0, this.cap - this.bodies.length);
+        if (ready.length > room) { for (let i = 0; i < room; i++) { const j = i + this.rand.int(ready.length - i), q = ready[i]; ready[i] = ready[j]; ready[j] = q; } this.counts.blocked += ready.length - room; ready.length = room; }
+        for (const o of ready) { o.egg -= o.eggCost; o.kids++; born.push(o); }
       }
       for (const o of born) {
         const split = this.mutsplit, mm = this.metamut || split ? (o.g.mut == null ? 1 : o.g.mut) : 1, mw = split ? (o.g.mutW == null ? mm : o.g.mutW) : 1; // (a lineage that comes from the one-gene rule starts with the width it had)
