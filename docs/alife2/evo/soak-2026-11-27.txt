@@ -2065,3 +2065,21 @@ world t=19200            adults 320 gutRate 1 | thickness / width at the mouth 0
 world t=1387             adults 506 gutRate 10 | thickness / width at the mouth 1.000 | one mouth tears (energy/s) 0.673 | the gut digests 2.488 | the mouth is the limit in 0.95 of adults | at a held grain: income / upkeep 5.212, twice as thick 2.896 || if the opening of the mouth were width x thickness: tears 0.652, the mouth is the limit in 0.97, income / upkeep 5.007, twice as thick 5.564
 --- (1) history, t: bodies / mean volume / mean segments / speed: 1.2k: 430 / 0.25 / 1.9 / 0.08; 3.6k: 529 / 0.22 / 3.0 / 0.16; 9.6k: 694 / 0.24 / 2.7 / 0.11; 13.2k: 553 / 0.16 / 8.2 / 0.06; 19.2k: 665 / 0.14 / 9.0 / 0.04. Mutation genes of adults (mutsplit on): frequency 0.24 of the world's (median; q10 0.11), width 0.56. Thickness at its lowest in 0.99 of adults.
 --- (2) history: 300: 638 / 0.235 / 1.24; 600: 1242 / 0.251 / 2.00; 900: 1600 / 0.325 / 3.47; 1200: 1560 / 0.339 / 5.50; 1380: 1394 / 0.37 / 8.2. Thickness gene of adults: lowest 0.12, q10 0.82, median 1.00, q90 1.19, highest 1.57; below 0.5: 0.014; above 1.2: 0.087. Segments: median 4, q90 15, max 64 (the limit); 69 of 506 adults with 10 or more, 16 with 30 or more. Largest adults: V 2.96 (43 segments), 2.80 (31), 2.38 (64, thickness 1.5), 2.28 (15, 3 kinds of part), 2.05 (4). 214 of 1379 bodies hold a grain. Blocked 839197.
+
+=== 2026-11-30 the user's new all-on world again, t = 1387 and t = 1881 (<scratch>/up/look.js) ===
+t 1387, bodies 1379 (limit 1600), rules on 35/40, off: metamut,mutsplit,wave,vents,still
+counts: births 15027, starved 11813, aged 1418, killed 477, blocked 839197
+history, t: bodies / mean volume / mean segments / speed: 930: 1598 / 0.33 / 3.6 / 0.09 | 1020: 1600 / 0.35 / 4.1 / 0.09 | 1110: 1600 / 0.35 / 4.7 / 0.09 | 1200: 1560 / 0.34 / 5.5 / 0.08 | 1290: 1595 / 0.35 / 6.5 / 0.08 | 1380: 1394 / 0.37 / 8.2 / 0.08
+setting changes: 1297: ：個体数の上限で、産む親をくじで決める規則を有効にした（卵を持って待っている親は、毎
+adults 506 | volume: median 0.50, q90 1.14, max 2.96 | thickness gene: q10 0.82, median 1.00, q90 1.19, max 1.57; below 0.5: 0.014, at its lowest: 0.002, above 1.2: 0.087; over all segments by volume 1.03
+segments: median 4, q90 15, max 64; adults with 10+: 69, 30+: 16, at the limit of 64: 3 | kinds of part: median 2, max 3, adults with 3+: 45 | gut share 0.50, muscle 0.00, nerve 0.20 | mouth width 0.29 | area/V 5.8 | total length 1.55
+adults by plan: 1 segs/1 kinds: 128 | 5 segs/2 kinds: 70 | 4 segs/1 kinds: 51 | 3 segs/2 kinds: 37 | 3 segs/1 kinds: 25 | 2 segs/2 kinds: 24 | 5 segs/3 kinds: 22 | 8 segs/2 kinds: 15 | 4 segs/2 kinds: 14 | 2 segs/1 kinds: 10
+largest: V 2.96, 43 segs, 2 kinds, thickness 0.79 || V 2.80, 31 segs, 2 kinds, thickness 1.00 || V 2.38, 64 segs, 2 kinds, thickness 1.50 || V 2.28, 15 segs, 3 kinds, thickness 1.00 | biomass 520 | holding a grain 214 | grain energy 15196 | median age of adults 212, generation (mean) 7.1
+---
+t 1881, bodies 1364 (limit 1600), rules on 35/40, off: metamut,mutsplit,wave,vents,still
+counts: births 21484, starved 17330, aged 1929, killed 921, blocked 839197
+history, t: bodies / mean volume / mean segments / speed: 1410: 1339 / 0.38 / 7.8 / 0.08 | 1500: 1061 / 0.37 / 8.6 / 0.07 | 1590: 1093 / 0.34 / 8.9 / 0.07 | 1680: 1183 / 0.35 / 10.6 / 0.08 | 1770: 1226 / 0.35 / 9.8 / 0.09 | 1860: 1306 / 0.33 / 9.9 / 0.10
+adults 487 | volume: median 0.47, q90 1.11, max 2.55 | thickness gene: q10 0.79, median 1.00, q90 1.19, max 1.47; below 0.5: 0.012, at its lowest: 0.008, above 1.2: 0.053; over all segments by volume 0.98
+segments: median 4, q90 21, max 64; adults with 10+: 81, 30+: 46, at the limit of 64: 21 | kinds of part: median 2, max 5, adults with 3+: 123 | gut share 0.48, muscle 0.00, nerve 0.20 | mouth width 0.24 | area/V 7.5 | total length 2.01
+adults by plan: 3 segs/2 kinds: 64 | 3 segs/1 kinds: 50 | 1 segs/1 kinds: 47 | 4 segs/3 kinds: 29 | 5 segs/2 kinds: 27 | 8 segs/3 kinds: 26 | 4 segs/2 kinds: 18 | 64 segs/2 kinds: 17 | 4 segs/1 kinds: 16 | 6 segs/2 kinds: 16
+largest: V 2.55, 7 segs, 2 kinds, thickness 0.84 || V 2.55, 7 segs, 2 kinds, thickness 0.84 || V 2.06, 8 segs, 1 kinds, thickness 1.00 || V 1.92, 10 segs, 2 kinds, thickness 1.00 | biomass 458 | holding a grain 283 | grain energy 19937 | median age of adults 179, generation (mean) 8.8
