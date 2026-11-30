@@ -2571,3 +2571,26 @@ engine alife, rules selfSettle=1, t=2431, bodies 1102 | at the start: segments m
    2076 ms a step (other work was running: not a timing) | faults noted: null | not numbers: 0
 # timing with everything else stopped: reference world 18.955 18.711 ms (v2.0.86), 18.798 18.729 (v2.0.87); the user's world t=2431 with selfSettle 1094.0 1113.4 (v2.0.86), 1105.6 1111.5 (v2.0.87)
 # review: tests 123 pass 123; six worlds identical; old saves identical; ba7b494ff13fcecc n=121 food=20350
+
+## 2026-11-30 23:58 UTC — the user's world as uploaded (t=2431): who takes in what, thickness by way of feeding, how the adults move
+# node <scratch>/evo4/budget.js, who-thin.js, <scratch>/move/census.js <the uploaded world>
+world.json.gz t=2431 bodies 1102 | lifetime intake of the living: through skin 0.56, grains 0.39, flesh 0.05 | resting upkeep of all bodies 88.3/s, biomass 386.2 | in the water now: dissolved 1792 (mean per cell 0.373 of 1), in grains 16695 (10015 grains) | supply settings: nutrientRate undefined, grainRate 60, bottomRate 25, gr
+world.json.gz t=2431 adults with intake 341 | share of lifetime intake through mouths: median 0.43, q90 0.71 | rank correlation of the thickness gene with: mouth share 0.13, volume 0.05, muscle share 0.44
+   mouth share under 0.1                   n   51 | thickness gene median 1.000, q90 1.151, at its lowest 0.00, below 0.5: 0.02 | V 0.388 | muscle share 0.000 | segments 5 | eggs laid (mean) 1.67
+   0.1 to 0.5                              n  163 | thickness gene median 1.145, q90 1.343, at its lowest 0.00, below 0.5: 0.00 | V 0.672 | muscle share 0.011 | segments 64 | eggs laid (mean) 7.93
+   0.5 and more                            n  127 | thickness gene median 1.009, q90 1.324, at its lowest 0.01, below 0.5: 0.01 | V 0.705 | muscle share 0.010 | segments 12 | eggs laid (mean) 9.21
+   flesh of others above a tenth of intake n   61 | thickness gene median 1.324, q90 1.343, at its lowest 0.00, below 0.5: 0.00 | V 0.624 | muscle share 0.011 | segments 64 | eggs laid (mean) 9.48
+world.json.gz t=2431 adults older than 20 s: 339 | rules: 
+   all                         n  339 | speed over life: median 0.109, q90 1.497 | V 0.725 | muscle share 0.010 | share of intake through mouths 0.43 | eggs laid (mean) 7.52 | spent per second on muscle work 6.4e-7, on cilia 1.0e-3 (upkeep 0.1327)
+   working joints              n  209 | speed over life: median 0.208, q90 2.269 | V 0.798 | muscle share 0.017 | share of intake through mouths 0.47 | eggs laid (mean) 9.27 | spent per second on muscle work 1.9e-5, on cilia 1.1e-3 (upkeep 0.1574)
+   cilia                       n  271 | speed over life: median 0.113, q90 1.075 | V 0.736 | muscle share 0.010 | share of intake through mouths 0.46 | eggs laid (mean) 8.11 | spent per second on muscle work 7.9e-7, on cilia 1.4e-3 (upkeep 0.1358)
+   both                        n  170 | speed over life: median 0.174, q90 1.898 | V 0.802 | muscle share 0.015 | share of intake through mouths 0.48 | eggs laid (mean) 9.64 | spent per second on muscle work 1.5e-5, on cilia 1.3e-3 (upkeep 0.1534)
+   neither (cannot move itself)n   29 | speed over life: median 0.013, q90 0.056 | V 0.369 | muscle share 0.000 | share of intake through mouths 0.04 | eggs laid (mean) 1.76 | spent per second on muscle work 0.0e+0, on cilia 0.0e+0 (upkeep 0.0656)
+   half or more through mouths n  127 | speed over life: median 0.116, q90 1.075 | V 0.760 | muscle share 0.010 | share of intake through mouths 0.64 | eggs laid (mean) 9.21 | spent per second on muscle work 1.1e-6, on cilia 1.8e-3 (upkeep 0.1360) | of them with working joints 0.69, with cilia 0.89
+# stopped cilia against moving, the three-rules usual-water world, first split (node tools/alife2-size-assay.js 500 <scratch>/big/U-hkg.json.gz 1 run 1 [other|-] holdGrain=1,grainKeep=1,gutRate=10,cut=cilia):
+世界 U-hkg（holdGrain=1,grainKeep=1,gutRate=10,cut=cilia）、500 秒、2 本 ｜ 繊毛を止めた側（身体・組織・維持費は同じ） 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.225 対 0.230 ｜ 維持費 0.0737 対 0.0723 ｜ 収入 体表 0.1033 対 0.1073、口（粒） 0.0571 対 0.0805、口（他の身体） 0.0092 対 0.0091 ｜ 速さ 0.035 対 0.105 ｜ いた場所の水 0.197 対 0.215
+  育ち切った子の割合 0.24 対 0.22 ｜ 育ち切るまでの秒 63 対 51 ｜ 成体の割合 0.45 対 0.44 ｜ 成体 1 匹・1000 秒あたりの卵 31.4 対 34.5 ｜ 死因の内訳（飢え・寿命・食われた）：0.61 対 0.72、0.06 対 0.04、0.33 対 0.24
+  変えた側 ÷ そのまま（1 組）：体積 ×0.98（0.98） ｜ 維持費 ×1.02（1.02） ｜ 収入の合計 ×0.86（0.86） ｜ 体表 ×0.96（0.96） ｜ 口（粒） ×0.71（0.71） ｜ 口（他の身体） ×1.00（1.00） ｜ 速さ ×0.33（0.33） ｜ 出生 ×0.94（0.94） ｜ 死 ×0.91（0.91）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.46 ± 0.00（+0.46） ｜ 後半 6 割だけで：+0.00 ± 0.00（+0.00） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.49→0.51、0.51→0.59
+# live page after publishing v2.0.87: version file says v2.0.87; in a real browser a new world starts with selfSettle on (36 of 41 rules), advances (t=50, 174 bodies), no errors
