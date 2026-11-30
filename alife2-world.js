@@ -8,9 +8,20 @@
     const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.id=r.key;
     label.append(input,document.createTextNode(r.label));$('additionalRules').append(label);
   }
-  // (wireGrow) On this page the rule is on unless switched off: new worlds begin with it, and a world resumed from the autosave gets it once (see the end of this file).
-  // The engine's own default stays off, so saved worlds, tools and tests run exactly as before.
-  $('wireGrow').checked = true;
+  // On this page a new world begins with every optional rule on (what the 「全部入り」 button gives), unless boxes are unticked first. Left out: the two rules that let the
+  // mutation rate itself evolve (a lineage's readiness to mutate stays as the world sets it, for long observation) and the three kinds of water (wave, vents, still water),
+  // which are chosen on purpose. The engine's own defaults stay off, so saved worlds, tools and tests run exactly as before; a world resumed from the autosave keeps its own rules.
+  // (wireGrow: a world resumed from the autosave that lacks it gets it once; see the end of this file.)
+  const NOT_IN_ALL = ['metamut', 'mutsplit', 'wave', 'vents', 'still'], allRulesOn = () => { for (const r of A.rules.catalog) $(r.key).checked = !NOT_IN_ALL.includes(r.key); };
+  allRulesOn();
+  // The boxes of the rules are kept together in one place that stays folded until it is opened. Its heading says how many are on.
+  const ruleBox = document.createElement('details'), ruleHead = document.createElement('summary'); ruleBox.id = 'ruleBox'; ruleBox.style.cssText = 'flex-basis:100%;border:1px solid #2b414c;border-radius:6px;padding:4px 8px'; ruleHead.style.cursor = 'pointer';
+  { const inner = document.createElement('div'); inner.className = 'controls'; const first = $(A.rules.catalog[0].key).closest('label'); first.parentNode.insertBefore(ruleBox, first); ruleBox.append(ruleHead, inner);
+    for (const r of A.rules.catalog) inner.append($(r.key).closest('label')); for (const k of ['deaf', 'mute']) if ($(k) && $(k).closest('label')) inner.append($(k).closest('label')); }
+  const ruleCount = () => { const on = A.rules.catalog.filter(r => $(r.key).checked), off = A.rules.catalog.filter(r => !$(r.key).checked && !NOT_IN_ALL.includes(r.key));
+    ruleHead.textContent = '世界の規則：' + on.length + ' / ' + A.rules.catalog.length + ' を有効（新しい世界は全部入りで始まる。開くと個別に選べる）' + (off.length ? ' ／ 全部入りから外しているもの：' + off.map(r => r.label).join('、') : ''); };
+  ruleBox.addEventListener('change', () => setTimeout(ruleCount, 0)); ruleCount();
+  $('allOn').title = '選べる規則をすべて有効にして、沿岸の世界を原始個体から始める（新しい世界の既定と同じ）。入れないもの：' + A.rules.catalog.filter(r => NOT_IN_ALL.includes(r.key)).map(r => r.label).join('、') + '（変異の起きやすさは一定のまま。水の種類は別に選ぶ）。';
   const readRules = () => A.rules.normalize(Object.fromEntries(A.rules.catalog.map(r=>[r.key,$(r.key).checked?r.on:0])));
   const zc = $('zoom'), zx = zc.getContext('2d'), zoomR = new A.render.Renderer(), thumbR = new A.render.Renderer(), bodyR = new A.render.Renderer();
   // The pictures are computed for the pixels the screen really has. Before, the world was always drawn 1280 x 800 and the browser squeezed or stretched that into its place on the
@@ -202,7 +213,7 @@
       if (loaded) for (const k of loaded.top) for (let i = 0; i < Math.max(1, Math.round(k.count / 4)); i++) w.spawn(A.genome.sanitize(A.genome.copy(k.genome)), w.rand() * w.W, w.rand() * w.H, 1, null); // older result files lack newer genes
       else w.seedWith(A.genome.primordial(w.seed));
     }
-    for (const r of A.rules.catalog) $(r.key).checked=!!w[r.key];
+    for (const r of A.rules.catalog) $(r.key).checked=!!w[r.key]; ruleCount();
     if (world) $('map').value = w.map || ''; // a loaded world shows its own map
     $('deaf').checked=!!w.deaf; $('mute').checked=!!w.mute; // controls outside the evolution-rule registry
     A.observerUI.bind(w, o => { select(o, false, true); follow = true; $('follow').textContent = '追跡中'; view.cx = o.cx; view.cy = o.cy; view.scale = Math.max(view.scale, 20); }, () => { follow = false; $('follow').textContent = '追跡'; });
@@ -539,7 +550,7 @@
   const fresh = () => { start(); $('saveNote').textContent = $('auto').checked ? '新しい世界を始めた。次の自動保存で、前の自動保存は上書きされる。' : '新しい世界を始めた。'; if ($('auto').checked) lastSave = performance.now(); };
   $('restart').onclick = fresh;
   // every optional rule on, on the coast map, from primordial bodies
-  $('allOn').onclick = () => { $('metamut').checked = false; $('mutsplit').checked = false; /* (how readily lineages mutate stays as the world sets it: for long observation) */ for (const r of A.rules.catalog) if(!['metamut','mutsplit','wave','vents','still','slit'].includes(r.key)) $(r.key).checked = true; /* (the wave, the vents and still water are kinds of water, chosen separately; the mouth as width x thickness is left out until its worlds have been measured) */ $('slit').checked = false; $('map').value = 'coast'; fresh(); $('saveNote').textContent = '選択式の規則を有効にして、沿岸の世界を原始個体から始めた（変異の強さの進化だけは入れていない。変異の起きやすさは一定）。'; };
+  $('allOn').onclick = () => { allRulesOn(); /* (every rule but the two that let the mutation rate evolve and the three kinds of water: see the top of this file) */ $('map').value = 'coast'; fresh(); $('saveNote').textContent = '選択式の規則を有効にして、沿岸の世界を原始個体から始めた（変異の強さの進化だけは入れていない。変異の起きやすさは一定）。'; };
   // Choosing another map moves the living population there (genomes, genealogy and records with it). 「最初から」 starts anew.
   $('map').onchange = () => { const n = w.bodies.length, map = $('map').value; if (!n) return fresh(); start(A.engine.World.transplant(w, map)); $('saveNote').textContent = 'いまの ' + n + ' 個体を、選んだ世界へ移した（遺伝子・系譜・記録ごと）。同じ相対位置に静止して降ろしたので、合わない場所に落ちた個体は死ぬ。原始個体からやり直すなら「最初から」。'; }; $('wave').onchange = () => { enableAll({ wave: $('wave').checked ? 1200 : 0 }); $('saveNote').textContent = 'いまの世界のまま、豊かさの波を' + ($('wave').checked ? '入れた。' : '止めた。') + 'ここから先は、変えなかった場合とは別の歴史になる。'; }; $('shore').onchange = () => { enableAll({ shore: $('shore').checked ? 24 : 0 }); $('saveNote').textContent = 'いまの世界のまま、海域の境界を' + ($('shore').checked ? 'なだらかにした。' : '段差に戻した。') + 'ここから先は、変えなかった場合とは別の歴史になる。'; };
   // (rules that are simply on or off can be switched in the running world; so can the price of nerves and the speed of digestion, numbers the engine can change at any time)
