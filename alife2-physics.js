@@ -221,7 +221,7 @@
       s.act = s.tauMax > 0 ? lam / (s.tauMax * dt2) : 0;
       b.work += (Math.abs(lam / dt2 * w) + K.hold * Math.abs(lam / dt2)) * dt;
       joint(b, s, P, s.rest, 1 / (s.kPassive * dt2), K.damping, Infinity, 0, dt);
-      joint(b, s, P, s.rest, b.hard ? 0 : 1 / (s.kLimit * dt2), K.damping, Infinity, s.p.range * 1.1 + 0.03, dt); // (b.hard: the end of a joint's range is a stop, not a stiffer spring)
+      joint(b, s, P, s.rest, b.hard && !(b.settle && lost(s, P)) ? 0 : 1 / (s.kLimit * dt2), K.damping, Infinity, s.p.range * 1.1 + 0.03, dt); // (b.hard: the end of a joint's range is a stop, not a stiffer spring. selfSettle: not at a joint with a wounded segment, see lost)
     }
     { const X = b.x, Y = b.y, IM = b.im;
       for (let it = 0; it < K.iters; it++) for (let q = 0; q < segs.length; q++) {
@@ -231,12 +231,13 @@
         const lam = -(l - s.len) / wsum;
         X[sb] += lam * IM[sb] * nx; Y[sb] += lam * IM[sb] * ny;
         for (let j = 0; j < aw.length; j++) { const w = aw[j], k = w[0], g = lam * IM[k]; X[k] -= g * (w[1] * nx + w[2] * ny); Y[k] -= g * (w[1] * ny - w[2] * nx); }
-        if (b.hard && q === segs.length - 1) for (let i = 1; i < segs.length; i++) { const s2 = segs[i]; joint(b, s2, segs[s2.parent], s2.rest, 0, 0, Infinity, s2.p.range * 1.1 + 0.03, dt); } // (b.hard) the stops hold while the lengths are put right
+        if (b.hard && q === segs.length - 1) for (let i = 1; i < segs.length; i++) { const s2 = segs[i]; if (b.settle && lost(s2, segs[s2.parent])) continue; joint(b, s2, segs[s2.parent], s2.rest, 0, 0, Infinity, s2.p.range * 1.1 + 0.03, dt); } // (b.hard) the stops hold while the lengths are put right
       }
     }
     for (let k = 0; k < np; k++) { b.vx[k] = (b.x[k] - b.ox[k]) / dt; b.vy[k] = (b.y[k] - b.oy[k]) / dt; }
     if (env.fluid > 0) { const top = K.vmax, top2 = top * top; // (see K.vmax) in water: what a particle has beyond the limit, against the water, is gone, as if the water had taken it
       for (let k = 0; k < np; k++) { const rx = b.vx[k] - env.flowX, ry = b.vy[k] - env.flowY, r2 = rx * rx + ry * ry; if (r2 > top2) { const f = top / Math.sqrt(r2); b.vx[k] = env.flowX + rx * f; b.vy[k] = env.flowY + ry * f; b.x[k] = b.ox[k] + b.vx[k] * dt; b.y[k] = b.oy[k] + b.vy[k] * dt; b.capped = (b.capped || 0) + 1; } } }
+    if (b.settle) settleSelf(b, dt); // (selfSettle) the body's own parts that lie in each other
     b.t += dt;
   }
 
@@ -338,6 +339,48 @@
     near.s = s2; near.t = t2; near.x = (q.ax + ox + d2x * t2) - (p.ax + d1x * s2); near.y = (q.ay + oy + d2y * t2) - (p.ay + d1y * s2);
     return Math.sqrt(near.x * near.x + near.y * near.y);
   }
+  // (selfSettle) A body's own segments that lie in each other, dealt with at the end of every part of a step, when the speeds of that part are known:
+  //   - they are moved apart, and this moving is not speed (the speeds were read before it);
+  //   - if the two places are still coming towards each other, that approach is taken away (they stop against each other; nothing makes them bounce apart).
+  // So a contact can stop motion and hold parts apart, and can never start motion. The world's older rule (once at the end of the whole step) gave every overlap a push
+  // apart whose size went with the depth of the overlap, whether or not the parts were moving: a body whose build does not let its parts get out of each other (many short,
+  // wide segments on one spot) was pushed anew at every step, and the pushes drove it round at 20-30 rad/s, in still water, with its muscles cut.
+  // b.settle: the pairs of segments to look at, as the engine lists them.
+  function settleSelf(b, dt) {
+    const L = b.settle, segs = b.segs, np = b.np; let moved = false; pose(b);
+    // A particle that is in several overlaps at once is moved by the mean of what they ask, not by their sum: in a heap of fifty wide segments on short stalks the sum was
+    // many times the length of a segment, and tore the body's lengths apart (ten times too long), which the next part of the step then put right as speed.
+    let SX = b.sx, SY = b.sy, SN = b.sn; if (!SX || SX.length !== np) { SX = b.sx = new Float64Array(np); SY = b.sy = new Float64Array(np); SN = b.sn = new Int32Array(np); } else { SX.fill(0); SY.fill(0); SN.fill(0); }
+    const add = (s, t, lx, ly) => { const u = 1 - t, k = s.b; SX[k] += t * b.im[k] * lx; SY[k] += t * b.im[k] * ly; SN[k]++; if (u > 0) for (const [k2, r, i] of s.aw) { SX[k2] += u * b.im[k2] * (r * lx + i * ly); SY[k2] += u * b.im[k2] * (r * ly - i * lx); SN[k2]++; } };
+    for (let k = 0; k < L.length; k += 2) { const p = segs[L[k]], q = segs[L[k + 1]]; if (p.gone || q.gone) continue;
+      const ex = q.bx - p.bx, ey = q.by - p.by, far = p.len + q.len + p.r0 + p.r1 + q.r0 + q.r1; if (ex * ex + ey * ey > far * far) continue;
+      const d = nearest(p, q, 0, 0), R = p.r0 + (p.r1 - p.r0) * near.s + q.r0 + (q.r1 - q.r0) * near.t; if (d >= R) continue;
+      const d0 = d || 1e-6, s1 = near.s, t1 = near.t, nx = near.x / d0, ny = near.y / d0, wp = ease(b, p, s1), wq = ease(b, q, t1), top = Math.max(reach(b, p, s1), reach(b, q, t1)), most = Math.min(R - d, 0.25 * Math.min(p.len, q.len));
+      let lam = (R - d) / (wp + wq); if (lam * top > most) lam = most / top; // (no particle is moved by more than the overlap, nor by more than a quarter of the shorter segment)
+      add(p, s1, -lam * nx, -lam * ny); add(q, t1, lam * nx, lam * ny); moved = true;
+      // the speed of the two places towards each other
+      const pa = velA(b, p), qa = velA(b, q), vn = ((qa[0] * (1 - t1) + b.vx[q.b] * t1) - (pa[0] * (1 - s1) + b.vx[p.b] * s1)) * nx + ((qa[1] * (1 - t1) + b.vy[q.b] * t1) - (pa[1] * (1 - s1) + b.vy[p.b] * s1)) * ny;
+      if (vn < 0) { const J = -vn / (wp + wq); impulseAt(b, p, s1, -J * nx, -J * ny); impulseAt(b, q, t1, J * nx, J * ny); } }
+    // What was moved apart is at once made to fit the body again (segment lengths, and joint stops where they are hard): where the build of the body does not let two parts
+    // get out of each other, they stay in each other as far as it does not. Left for the next part of the step, this fitting would be read as speed there.
+    if (moved) { for (let k = 0; k < np; k++) if (SN[k]) { b.x[k] += SX[k] / SN[k]; b.y[k] += SY[k] / SN[k]; } lengthsAgain(b, dt); }
+  }
+  // the lengths of the segments put right (the same passes as in a part of a step), for selfSettle
+  function lengthsAgain(b, dt) { const X = b.x, Y = b.y, IM = b.im, segs = b.segs;
+    for (let it = 0; it < K.iters; it++) for (let q = 0; q < segs.length; q++) {
+      const s = segs[q], aw = s.aw, sb = s.b; let ax = 0, ay = 0, wsum = IM[sb];
+      for (let j = 0; j < aw.length; j++) { const w = aw[j], k = w[0], r = w[1], i = w[2]; ax += r * X[k] - i * Y[k]; ay += r * Y[k] + i * X[k]; wsum += (r * r + i * i) * IM[k]; }
+      let nx = X[sb] - ax, ny = Y[sb] - ay; const l = Math.sqrt(nx * nx + ny * ny) || 1e-9; nx /= l; ny /= l;
+      const lam = -(l - s.len) / wsum;
+      X[sb] += lam * IM[sb] * nx; Y[sb] += lam * IM[sb] * ny;
+      for (let j = 0; j < aw.length; j++) { const w = aw[j], k = w[0], g = lam * IM[k]; X[k] -= g * (w[1] * nx + w[2] * ny); Y[k] -= g * (w[1] * ny - w[2] * nx); }
+      if (b.hard && q === segs.length - 1) for (let i = 1; i < segs.length; i++) { const s2 = segs[i]; if (lost(s2, segs[s2.parent])) continue; joint(b, s2, segs[s2.parent], s2.rest, 0, 0, Infinity, s2.p.range * 1.1 + 0.03, dt); }
+    }
+  }
+  // (selfSettle) a joint one of whose two segments has lost tissue: its stop is a spring again, not a hard stop. Found by trying, not understood: a body with 32 of its
+  // 64 segments bitten (7 of them gone) kept whirling under hard stops with its own contact switched off altogether, and came to rest with spring stops at its wounded joints;
+  // with spring stops only where under half, or under a tenth, of a segment was left, it did not.
+  function lost(s, P) { return (s.left != null && s.left < 0.999 * s.mass) || (P.left != null && P.left < 0.999 * P.mass); }
   function com(b) { let x = 0, y = 0; for (let k = 0; k < b.np; k++) { x += b.x[k] * b.m[k]; y += b.y[k] * b.m[k]; } return [x / b.mass, y / b.mass]; }
   function momentum(b) { let x = 0, y = 0, L = 0; for (let k = 0; k < b.np; k++) { x += b.vx[k] * b.m[k]; y += b.vy[k] * b.m[k]; L += b.m[k] * (b.x[k] * b.vy[k] - b.y[k] * b.vx[k]); } return [x, y, L]; }
   function finite(b) { for (let k = 0; k < b.np; k++) if (!Number.isFinite(b.x[k]) || !Number.isFinite(b.y[k])) return false; return true; }

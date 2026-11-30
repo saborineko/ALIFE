@@ -1495,6 +1495,41 @@ test('fairCap: at the limit on the number of bodies the parents who lay are draw
     for (let i = 0; i < 300; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save())); }
 });
 
+test('selfSettle: a body folded on itself comes to rest instead of whirling, and its parts still do not pass through each other; a body that does not touch itself moves exactly as before; off by default; saved and loaded the same', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, P = A.physics, rule = A.rules.catalog.find(r => r.key === 'selfSettle');
+  assert.strictEqual(A.engine.DEFAULTS.selfSettle, 0); assert.ok(rule && rule.default === 0 && rule.requires.includes('solid'), 'offered by the pages, off unless chosen'); assert.strictEqual(A.rules.normalize({ selfSettle: 1 }).solid, 1);
+  // 1. a body that evolved in a world of the user's: 64 short, wide segments folded on one spot. Alone, in still water, nothing to eat.
+  const fx = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'folded-64.json'), 'utf8'));
+  const still = { seed: 5, founders: 0, cap: 0, map: '', grainRate: 0, bottomRate: 0, flow: 0, jitter: 0, sink: 0, nutrientStart: 1 };
+  const alone = (selfSettle, secs) => { const w = new A.engine.World(Object.assign({}, fx.rules, still, { selfSettle })), o = w.spawn(G.copy(fx.genome), 80, 40, 1, null); o.E = o.prof.Emax; let path = 0, ke = 0, n = 0, px = o.cx, py = o.cy;
+    for (let i = 0; i < 30 * secs; i++) { w.step(); if (i >= 15 * secs) { path += Math.hypot(o.cx - px, o.cy - py); const b = o.b; for (let k = 0; k < b.np; k++) ke += 0.5 * b.m[k] * (b.vx[k] * b.vx[k] + b.vy[k] * b.vy[k]); n++; } px = o.cx; py = o.cy; }
+    P.pose(o.b); let lenErr = 0, deep = 0; for (const q of o.b.segs) lenErr = Math.max(lenErr, Math.abs(Math.hypot(q.bx - q.ax, q.by - q.ay) - q.len) / q.len);
+    for (let k = 0; k < o.self.length; k += 2) { const p = o.b.segs[o.self[k]], q = o.b.segs[o.self[k + 1]], d = P.nearest(p, q, 0, 0), R = p.r0 + (p.r1 - p.r0) * P.near.s + q.r0 + (q.r1 - q.r0) * P.near.t; if (R - d > deep) deep = R - d; }
+    return { w, o, speed: path / n * 30, ke: ke / n, lenErr, deep, hit: o.selfHit || 0 }; };
+  const old = alone(0, 3), now = alone(1, 3);
+  assert.strictEqual(old.o.b.segs.length, 64); assert.ok(old.o.self && old.o.self.length > 200 && !old.o.b.rigid, 'a jointed body with own pairs to watch');
+  assert.ok(old.speed > 2 && old.ke > 100, 'as the world was, it whirls: centre ' + old.speed.toFixed(2) + ' a second, energy of motion ' + old.ke.toFixed(0)); assert.ok(old.lenErr > 1, 'and its segments are pulled to several times their length: ' + old.lenErr.toFixed(1));
+  assert.ok(now.speed < 0.2 && now.ke < 1, 'with the rule it comes to rest: centre ' + now.speed.toFixed(3) + ' a second, energy of motion ' + now.ke.toExponential(1)); assert.ok(now.lenErr < 0.05, 'its segments keep their length: ' + now.lenErr.toFixed(3));
+  assert.ok(now.hit > 0, 'and its own touch is still felt'); assert.ok(now.o.b.settle === now.o.self && old.o.b.settle == null);
+  // 2. the contact holds parts apart: a chain that its own muscles curl up onto itself. As the world was, the parts ended right in each other; with the rule they rest against each other
+  { const g = G.create({ parts: [G.part({ len: 1.2, r0: 0.2, r1: 0.2, muscle: 1, range: 1.6, stiff: 0.2, amp: 0.1, bias: 0.9, gut: 0.3, gonad: 0.2 })], links: [G.link({ from: 0, to: 0, at: 1, angle: 0, repeat: 6, scale: 1 })] });
+    const curl = selfSettle => { const w = new A.engine.World({ contact: 1, solid: 1, selfSettle, ...still }), o = w.spawn(G.copy(g), 80, 40, 1, null); o.E = o.prof.Emax; let deep = 0, ke = 0, n = 0;
+      for (let i = 0; i < 450; i++) { w.step(); if (i > 225) { P.pose(o.b); for (let k = 0; k < o.self.length; k += 2) { const p = o.b.segs[o.self[k]], q = o.b.segs[o.self[k + 1]], d = P.nearest(p, q, 0, 0), R = p.r0 + (p.r1 - p.r0) * P.near.s + q.r0 + (q.r1 - q.r0) * P.near.t; if (R - d > deep) deep = R - d; } const b = o.b; for (let k = 0; k < b.np; k++) ke += 0.5 * b.m[k] * (b.vx[k] * b.vx[k] + b.vy[k] * b.vy[k]); n++; } }
+      return { deep, ke: ke / n, hit: o.selfHit || 0, segs: o.b.segs.length, pairs: o.self.length / 2, rigid: o.b.rigid }; };
+    const a = curl(0), b = curl(1); assert.ok(a.segs === 7 && a.pairs > 0 && !a.rigid, 'a jointed chain of 7'); assert.ok(a.hit > 0 && b.hit > 0, 'it reaches itself in both worlds: ' + a.hit + ', ' + b.hit);
+    assert.ok(a.deep > 0.3, 'as the world was its parts ended in each other (half widths 0.2, so 0.4 is wholly): ' + a.deep.toFixed(3)); assert.ok(b.deep < 0.2, 'with the rule by at most ' + b.deep.toFixed(3)); assert.ok(b.ke < a.ke, 'and with less motion: ' + b.ke.toFixed(2) + ' against ' + a.ke.toFixed(2)); }
+  // 3. a body that never touches itself: with the rule the world is the world without it, step for step
+  { const g = G.create({ parts: [G.part({ len: 1, r0: 0.15, r1: 0.12, muscle: 0.6, range: 0.5, amp: 0.4, lag: 1, gut: 0.3, gonad: 0.2, mouth: 0.3 })], links: [G.link({ from: 0, to: 0, at: 1, angle: 0, repeat: 5, scale: 0.9 })] });
+    const run = selfSettle => { const w = new A.engine.World({ contact: 1, solid: 1, selfSettle, ...still }), o = w.spawn(G.copy(g), 80, 40, 1, null); o.E = o.prof.Emax; for (let i = 0; i < 400; i++) w.step(); assert.ok(o.self && !o.b.rigid && !(o.selfHit > 0), 'a jointed swimmer that does not reach itself'); assert.ok(Math.hypot(o.cx - 80, o.cy - 40) > 0.05, 'and that moves'); return JSON.stringify(w.save().bodies); };
+    assert.strictEqual(run(1), run(0)); }
+  // 4. switched in a running world, both ways; and a world with the rule, saved and loaded, goes on exactly as the world that was not
+  { const q = alone(0, 1); q.w.enable({ selfSettle: 1 }); assert.ok(q.w.selfSettle === 1 && q.o.b.settle === q.o.self); q.w.enable({ selfSettle: 0 }); assert.ok(q.o.b.settle == null); q.w.enable({ selfSettle: 1, solid: 0 }); assert.ok(q.o.b.settle == null && q.o.self == null, 'without solid bodies there is nothing to settle');
+    const a = new A.engine.World(Object.assign({}, fx.rules, { seed: 7, selfSettle: 1, cap: 60 })); a.seedWith(G.primordial(7)); for (let i = 0; i < 6; i++) a.spawn(G.copy(fx.genome), 30 + 20 * i, 40, 1, null); for (let i = 0; i < 240; i++) a.step();
+    const b = A.engine.World.restore(JSON.parse(JSON.stringify(a.save()))); assert.strictEqual(b.selfSettle, 1); assert.ok(b.bodies.some(o => o.b.settle), 'the reloaded bodies are settled by the physics again');
+    for (let i = 0; i < 90; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save())); }
+});
+
 test('advect: what is dissolved goes to and fro with the tide and is back after one tide; a body that does not swim stays in the same water; without the rule nothing of this', () => {
   for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
   const G = A.genome, empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0, nutrientStart: 1 }, o));

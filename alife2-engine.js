@@ -185,6 +185,14 @@
                                           //     body's resting upkeep in bodies that are already half gut (measured on the residents of four evolved worlds; 0.6 in the
                                           //     all-rules world), so no body plan could live on grains whatever it did, and skin - which needs no search - paid as well.
                                           //     Animals take in 5-10 times their resting needs when food is there. How much a gut holds (C.gutCap) is not changed.
+    selfSettle: 0,                        // 1 (needs solid) = a body's own segments that lie in each other are dealt with inside the physics of the step so that the
+                                          //     contact can stop motion and never start it: they are moved apart without that counting as speed, the speed at which they
+                                          //     come towards each other is taken away, and the body's lengths are fitted again at once (see settleSelf in the physics).
+                                          //     As the world was, every overlap got a push whose size went with its depth, once a step, moving or not. A body whose build
+                                          //     does not let its parts get out of each other was pushed anew at every step: in a world of the user's, bodies of 64 short,
+                                          //     wide segments on one spot whirled at 8-34 rad/s with their centres at 3-30 units a second - alone in still water too, one
+                                          //     of them with every drive of its own cut - and lay still with bodies not solid. Evolution was using it as free propulsion.
+                                          //     With the rule the touch is still felt (the sense of being pushed). Joints of wounded segments get spring stops (see lost).
     fairCap: 0,                           // 1 = when the world is at its limit on the number of bodies, which of the parents with a finished egg lay is drawn by lot. As the
                                           //     world was, parents were asked in the order of the list of bodies, which is the order of birth: the oldest with an egg laid,
                                           //     the others kept their egg and waited. Measured in fresh worlds with every rule on: about 116 parents waiting at each step for
@@ -370,6 +378,7 @@
       // a body with no working joint cannot do anything but drift: move it with the water instead of simulating it
       if (!this.rigid) o.b.rigid = false; // control experiment: solve every body with the jointed solver
       if (o.b.rigid) o.self = null;
+      o.b.settle = this.selfSettle && this.solid && o.self ? o.self : null; // (selfSettle) the physics moves these pairs out of each other inside the step
       o.b.hasGland = !!this.nest && o.b.segs.some(q => (q.p.gland || 0) > 0.02); // (nest) a body with a gland runs its circuit even if it cannot move: the circuit is what drives the gland
       o.passive = !o.b.hasCilia && o.b.rigid && !this.contact && !this.sound && !o.b.hasGland; o.cil0 = 0; // where bodies touch, every body is simulated: even one that cannot move can be pushed
       o.cleanV = o.prof.V; o.cleanBuild = o.prof.buildCost; if (o.hp) { while (o.hp.length < o.b.segs.length) o.hp.push(1); o.hp.length = o.b.segs.length; this.lost(o); this.wound(o); }
@@ -385,11 +394,12 @@
       return list.length ? Int16Array.from(list) : null;
     }
     selfTouch(o, dt) {
-      const b = o.b, segs = b.segs, L = o.self, P = A.physics, N = P.near; let moved = false;
+      const b = o.b, segs = b.segs, L = o.self, P = A.physics, N = P.near, settle = !!b.settle; let moved = false;
       for (let k = 0; k < L.length; k += 2) { const p = segs[L[k]], q = segs[L[k + 1]]; if (p.gone || q.gone) continue;
         const ex = q.bx - p.bx, ey = q.by - p.by, far = p.len + q.len + p.r0 + p.r1 + q.r0 + q.r1; if (ex * ex + ey * ey > far * far) continue;
         const d = P.nearest(p, q, 0, 0), R = p.r0 + (p.r1 - p.r0) * N.s + q.r0 + (q.r1 - q.r0) * N.t; if (d >= R) continue;
         const d0 = d || 1e-6, ma = b.m[p.b], mb = b.m[q.b], s1 = N.s, t1 = N.t, top = Math.max(P.reach(b, p, s1), P.reach(b, q, t1)); let J = ma * mb / (ma + mb) * Math.min(0.2, 12 * (R - d) * dt); if (J * top > 0.2) J = 0.2 / top; /* (no particle is to change its speed by more than the 0.2 the push is limited to: see reach) */ const jx = J * N.x / d0, jy = J * N.y / d0;
+        if (settle) { p.tch += J / ma; q.tch += J / mb; o.selfHit = (o.selfHit || 0) + 1; continue; } // (selfSettle) the physics has moved them apart inside the step; here the touch is only felt
         P.impulseAt(b, p, s1, -jx, -jy); P.impulseAt(b, q, t1, jx, jy); p.tch += J / ma; q.tch += J / mb; o.selfHit = (o.selfHit || 0) + 1;
         // and they are moved apart, each by as much as it gives way: half of the overlap now, the rest over the next moments (the joints then settle around it)
         const wp = P.ease(b, p, s1), wq = P.ease(b, q, t1), most = Math.min(0.5 * (R - d), 0.25 * Math.min(p.len, q.len)), nx = N.x / d0, ny = N.y / d0; let lam = 0.5 * (R - d) / (wp + wq); if (lam * top > most) lam = most / top; // (and no particle is moved by more than half the overlap, nor by more than a quarter of the shorter segment's length: a segment a hundredth long was being moved by three times its length each step, and spun)
@@ -476,6 +486,7 @@
       if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.selfSettle != null && !!o.selfSettle !== !!this.selfSettle) { this.selfSettle = o.selfSettle ? 1 : 0; for (const q of this.bodies) if (q.b) q.b.settle = this.selfSettle && this.solid && q.self ? q.self : null; this.log('世界の設定を変更：自分の体節どうしの押し合いで勢いを生まない規則を' + (this.selfSettle ? '有効にした（重なりは速度にせずに離し、近づく速さだけを消す。身体を固い物体として扱う世界でだけ働く）' : '無効にした（重なりの深さに応じて押し返す、以前の計算に戻る）')); }
       if (o.fairCap != null && !!o.fairCap !== !!this.fairCap) { this.fairCap = o.fairCap ? 1 : 0; this.log('世界の設定を変更：個体数の上限で、産む親をくじで決める規則を' + (this.fairCap ? '有効にした（卵を持って待っている親は、毎刻み同じ確率で産む）' : '無効にした（古い個体から先に産む、以前の順番に戻る）')); }
       if (o.slit != null && !!o.slit !== !!this.slit) { this.slit = o.slit ? 1 : 0; this.log('世界の設定を変更：口の開きを幅 × 厚さにする規則を' + (this.slit ? '有効にした（薄い身体の口は細い隙間になる。厚さが幅と同じ身体は今までどおり）' : '無効にした（口は厚さによらず、先端の幅の丸い開きに戻る）')); }
       if (o.gutRate != null && (o.gutRate > 0 ? o.gutRate : 0) !== this.gutRate) { this.gutRate = o.gutRate > 0 ? o.gutRate : 0; this.log('世界の設定を変更：胃の消化の速さを' + (this.gutRate > 0 ? ' ' + this.gutRate + ' 倍にした（胃に入る量は変わらない）' : '元の速さに戻した')); }
@@ -502,7 +513,7 @@
       if (o.wireGrow != null && !!o.wireGrow !== !!this.wireGrow) { this.wireGrow = o.wireGrow ? 1 : 0; for (const q of this.bodies) { const pr = A.organs.profile(q.plan, this.wireGrow, this.nervePrice); q.prof.basal = pr.basal; q.prof.wireCost = pr.wireCost; } this.log('世界の設定を変更：神経の配線の維持費が、体節の育ち具合（成体の体積に対する今の体積）に比例する規則を' + (o.wireGrow ? '有効にした（成体が払う額は変わらない）' : '無効にした（新生個体も成体と同じ額を払う）')); }
       if (o.nervePrice != null && (o.nervePrice > 0 ? o.nervePrice : 0) !== this.nervePrice) { this.nervePrice = o.nervePrice > 0 ? o.nervePrice : 0; for (const q of this.bodies) { const pr = A.organs.profile(q.plan, this.wireGrow, this.nervePrice); q.prof.basal = pr.basal; q.prof.wireCost = pr.wireCost; } this.log('世界の設定を変更：神経にかかる費用（神経組織・結合・信号）を' + (this.nervePrice > 0 ? this.nervePrice + ' 倍にした' : '元の値段に戻した')); }
       if (o.pair != null && !!o.pair !== !!this.pair) { this.pair = o.pair ? 1 : 0; for (const q of this.bodies) if (q.stage < 1) { q.nextCost = null; const root = q.b.segs[0]; this.form(q, q.cx, q.cy, Math.atan2(root.dy, root.dx)); } this.log('世界の設定を変更：左右の対が成長の同じ段階で一緒に現れる規則を' + (o.pair ? '有効にした' : '無効にした')); }
-      if (o.solid != null && !!o.solid !== !!this.solid) { this.solid = o.solid ? 1 : 0; for (const q of this.bodies) { q.b.hard = !!this.solid; q.self = this.solid && !q.b.rigid ? this.selfPairs(q) : null; if (q.hp) this.wound(q); } this.log('世界の設定を変更：身体を全長にわたって固い物体として扱う規則（側面の接触・自分自身との接触・関節の止まり・失った組織の重さ・切断）を' + (o.solid ? '有効にした' : '無効にした')); }
+      if (o.solid != null && !!o.solid !== !!this.solid) { this.solid = o.solid ? 1 : 0; for (const q of this.bodies) { q.b.hard = !!this.solid; q.self = this.solid && !q.b.rigid ? this.selfPairs(q) : null; q.b.settle = this.selfSettle && q.self ? q.self : null; if (q.hp) this.wound(q); } this.log('世界の設定を変更：身体を全長にわたって固い物体として扱う規則（側面の接触・自分自身との接触・関節の止まり・失った組織の重さ・切断）を' + (o.solid ? '有効にした' : '無効にした')); }
       if (o.wireEnds != null && !!o.wireEnds !== !!this.wireEnds) { this.wireEnds = o.wireEnds ? 1 : 0; for (const q of this.bodies) { q.nextCost = null; const root = q.b.segs[0]; this.form(q, q.cx, q.cy, Math.atan2(root.dy, root.dx)); } this.log('世界の設定を変更：相手（感覚・効果器・隣の体節）のある結合だけを作り、相手の無い結合には維持費がかからない規則を' + (o.wireEnds ? '有効にした（身体のすることは変わらない）' : '無効にした')); }
       if (o.wireLate != null && !!o.wireLate !== !!this.wireLate) { this.wireLate = o.wireLate ? 1 : 0; for (const q of this.bodies) if (q.stage < 1 && q.g.parts.some(p => p.nAt > q.stage)) { q.nextCost = null; const root = q.b.segs[0]; this.form(q, q.cx, q.cy, Math.atan2(root.dy, root.dx)); } this.log('世界の設定を変更：部品ごとに、回路を作る成長の段階が遺伝し、変異する規則を' + (o.wireLate ? '有効にした（遺伝子の無い部品は、これまでどおり生まれたときから回路を持つ）' : '無効にした（どの回路も生まれたときからある）')); }
       if (o.nest != null && !!o.nest !== !!this.nest) { this.nest = o.nest ? 1 : 0; if (this.nest) { if (!this.mat) this.matInit(); } else { this.mat = this.calm = this.stick = null; for (const q of this.bodies) for (const sg of q.b.segs) delete sg.se; } for (const q of this.bodies) { q.b.hasGland = !!this.nest && q.b.segs.some(sg => (sg.p.gland || 0) > 0.02); q.passive = !q.b.hasCilia && q.b.rigid && !this.contact && !this.sound && !q.b.hasGland; } this.log('世界の設定を変更：身体が物質を分泌し、それが水に残る規則を' + (o.nest ? '有効にした（物質のある水は流れが弱まり、流れてきた粒が引っかかる。物質は作った個体が死んでも残る）' : '無効にした（水にあった物質は消える）')); }
