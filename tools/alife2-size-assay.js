@@ -13,6 +13,9 @@
 //          keep=1    a grain lasts in proportion to its size (the world's lifetime at size 0.3; a grain of 1.2 lasts four times as long, one of 0.15 half as long)
 //          axis=deep|len|wide  only one direction is changed, to the same volume: deep = thickness out of the plane (what is seen from above stays the same),
 //                    len = length, wide = width (and with it thickness). Without it every length is changed alike (cube root of the factor)
+//          cut=cilia|joints|all  not a change of size (give factor 1): the marked half keeps its body, its tissues and their upkeep, and cannot use them to move.
+//                    cilia = the hairs do not beat (the part's `beat` is read as 0), joints = no joint is worked (`amp` and `mJoint` read as 0), all = both.
+//                    What it measures: what moving by itself is worth to a resident of that world, now.
 //          kleiber=<p>  what-if: upkeep that goes with volume (tissue, not skin, not the fixed part) is multiplied by (volume of the grown body / 0.39) ^ -p
 //          warm=<s>  the world is first run that many seconds under the settings, before anybody is marked (so that what the settings change has had time to build up)
 //          save=<file.json.gz>  with warm: write the warmed world there and stop (to start several runs from the same warmed world; give them the same settings again)
@@ -25,7 +28,7 @@ if (process.argv[2] === 'report') {
   const sg = (x, d) => (x >= 0 ? '+' : '') + x.toFixed(d), pm = (l, d) => sg(mean(l), d) + ' ± ' + (sd(l) / Math.sqrt(l.length)).toFixed(d) + '（' + l.map(x => sg(x, d)).join('、') + '）';
   for (const key of [...new Set(rows.map(r => [r.world, r.set || '', r.T, r.factor].join('|')))]) {
     const R = rows.filter(r => [r.world, r.set || '', r.T, r.factor].join('|') === key), ks = [...new Set(R.map(r => r.k))].sort((a, b) => a - b), r0 = R[0];
-    console.log('世界 ' + r0.world + (r0.set ? '（' + r0.set + '）' : '') + '、' + r0.T + ' 秒、' + R.length + ' 本 ｜ 体積 ' + r0.factor + ' 倍（長さ ' + Math.cbrt(r0.factor).toFixed(2) + ' 倍）の側 対 そのままの側');
+    console.log('世界 ' + r0.world + (r0.set ? '（' + r0.set + '）' : '') + '、' + r0.T + ' 秒、' + R.length + ' 本 ｜ ' + (/cut=(\w+)/.test(r0.set || '') ? ({ cilia: '繊毛を止めた', joints: '関節を動かせなくした', all: '繊毛も関節も止めた' })[RegExp.$1] + '側（身体・組織・維持費は同じ）' + (r0.factor !== 1 ? '、体積 ' + r0.factor + ' 倍' : '') : '体積 ' + r0.factor + ' 倍（長さ ' + Math.cbrt(r0.factor).toFixed(2) + ' 倍）の側') + ' 対 そのままの側');
     const pairs = ks.map(k => R.filter(r => r.k === k)).filter(p => p.length === 2 && p[0].side !== p[1].side), of = (r, f) => [f(r, r.side), f(r, 3 - r.side)];
     const ratio = f => pairs.map(p => Math.exp(mean(p.map(r => { const [a, b] = of(r, f); return Math.log(Math.max(1e-9, a) / Math.max(1e-9, b)); })))), diff = f => pairs.map(p => mean(p.map(r => { const [a, b] = of(r, f); return a - b; })));
     const col = (f, d) => mean(R.map(r => f(r, r.side))).toFixed(d == null ? 3 : d) + ' 対 ' + mean(R.map(r => f(r, 3 - r.side))).toFixed(d == null ? 3 : d), x = l => '×' + mean(l).toFixed(2) + '（' + l.map(v => v.toFixed(2)).join('、') + '）';
@@ -40,17 +43,18 @@ if (process.argv[2] === 'report') {
 const [secs, file, fArg, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), factor = Number(fArg), k = Number(kArg), G = A.genome, C = A.organs.C, side = sideArg === 'other' ? 2 : 1, len = Math.cbrt(factor);
 if (!(factor > 0)) { console.error('factor: how many times the volume (2, 0.5, ...)'); process.exit(1); }
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
-let keep = 0, warm = 0, saveTo = '', axis = '', kleiber = 0;
+let keep = 0, warm = 0, saveTo = '', axis = '', kleiber = 0, cut = '';
 if (setArg) { const on = {}, NUM = ['flow', 'ventArea', 'ventRadius', 'ventLean', 'ventLife', 'nutrientDiffuse', 'nutrientRegrow', 'grainRate'];
-  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'keep') keep = Number(v); else if (key === 'axis') axis = v; else if (key === 'kleiber') kleiber = Number(v); else if (key === 'warm') warm = Number(v); else if (key === 'save') saveTo = v; else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
+  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'keep') keep = Number(v); else if (key === 'axis') axis = v; else if (key === 'cut') cut = v; else if (key === 'kleiber') kleiber = Number(v); else if (key === 'warm') warm = Number(v); else if (key === 'save') saveTo = v; else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
   w.enable(on); if (w.vents && w.ventInit && setArg.includes('vent') && !('vents' in on)) w.ventInit(); }
 if (kleiber) { const prof0 = A.organs.profile, K = A.organs.C; A.organs.profile = function () { const o = prof0.apply(this, arguments), rest = K.fixed + o.area * K.surface + o.cilia * K.ciliaUpkeep; o.basal = rest + (o.basal - rest) * Math.pow(Math.max(o.V, 0.05) / 0.39, -kleiber); return o; }; for (const o of w.bodies) { const st = o.prof.V / Math.max(1e-9, o.full.V); o.prof.basal = (r => r + (o.prof.basal - r) * Math.pow(Math.max(o.prof.V, 0.05) / 0.39, -kleiber))(K.fixed + o.prof.area * K.surface + o.prof.cilia * K.ciliaUpkeep); } }
 if (keep) { const add0 = w.addFood.bind(w); w.addFood = (x, y, size, e, fixed, life) => add0(x, y, size, e, fixed, life * size / 0.3); }
 if (warm > 0) { w.rand = G.rng(6000 + k); for (let i = 0; i < 30 * warm && w.bodies.length; i++) w.step(); if (saveTo) { fs.writeFileSync(saveTo, zlib.gzipSync(JSON.stringify(w.save()))); console.log(JSON.stringify({ warmed: warm, t: Math.round(w.t), bodies: w.bodies.length, grains: w.food.length, grainEnergy: Math.round(w.food.reduce((a, f) => a + (f.e || 0), 0)), set: setArg })); process.exit(0); } }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);
 // the factor lives beside the genome, not in it: a genome made from a scaled mother's genome is scaled, whatever it was mixed with
-const F = new WeakMap(), dev0 = A.development.develop;
-A.development.develop = (g, opt) => { const s = F.get(g); if (!s) return dev0(g, opt); const [sl, sr, sd] = axis === 'deep' ? [1, 1, factor] : axis === 'len' ? [factor, 1, 1] : axis === 'wide' ? [1, Math.sqrt(factor), 1] : [s, s, 1]; return dev0(Object.assign({}, g, { parts: g.parts.map(p => Object.assign({}, p, { len: p.len * sl, r0: p.r0 * sr, r1: p.r1 * sr, depth: p.depth * sd })) }), opt); };
+const F = new WeakMap(), dev0 = A.development.develop, CUT = cut === 'cilia' ? { beat: 0 } : cut === 'joints' ? { amp: 0, mJoint: 0 } : cut === 'all' ? { beat: 0, amp: 0, mJoint: 0 } : null;
+if (cut && !CUT) { console.error('cut: cilia, joints or all'); process.exit(1); }
+A.development.develop = (g, opt) => { const s = F.get(g); if (!s) return dev0(g, opt); const [sl, sr, sd] = axis === 'deep' ? [1, 1, factor] : axis === 'len' ? [factor, 1, 1] : axis === 'wide' ? [1, Math.sqrt(factor), 1] : [s, s, 1]; return dev0(Object.assign({}, g, { parts: g.parts.map(p => Object.assign({}, p, { len: p.len * sl, r0: p.r0 * sr, r1: p.r1 * sr, depth: p.depth * sd }, CUT)) }), opt); };
 for (const name of ['mutate', 'copy', 'recombine']) { const f0 = G[name]; G[name] = function (g) { const out = f0.apply(this, arguments), s = F.get(g); if (s && out && typeof out === 'object') F.set(out, s); return out; }; }
 let given = 0;
 for (const o of w.bodies) { o.tag = mr() < 0.5 ? 1 : 2; if (o.tag !== side) continue; given++;
