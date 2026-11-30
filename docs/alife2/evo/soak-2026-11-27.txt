@@ -1719,3 +1719,56 @@ plain-evolved t=3200 n=220 | V 0.264 | area 3.158 | area/V 12.639 | segments 1 |
 still-evolved t=3200 n=128 | V 0.279 | area 2.02 | area/V 6.531 | segments 1 | per segment: len 0.666, r0 0.115, r1 0.5, depth/width 1 | total length 0.952 | gut share 0.665 | gape 0.29 | genes of the root part: len 0.952, r0 0.206, r1 0.5, depth 1 | share with r1 of the root at its lowest value: 0.02, r0: 0.19, depth: 0.00
 A3-3 t=10000     n=245 | V 0.133 | area 4.595 | area/V 37.261 | segments 4 | per segment: len 1.792, r0 0.2, r1 0.205, depth/width 0.12 | total length 7.178 | gut share 0.543 | gape 0.23 | genes of the root part: len 2.373, r0 0.187, r1 0.394, depth 0.12 | share with r1 of the root at its lowest value: 0.02, r0: 0.14, depth: 0.79
 user-t51710 t=51710 n=52 | V 0.453 | area 8.442 | area/V 20.783 | segments 4 | per segment: len 1.14, r0 0.341, r1 0.33, depth/width 0.12 | total length 5.946 | gut share 0.62 | gape 0.391 | genes of the root part: len 2.086, r0 0.556, r1 2.072, depth 0.12 | share with r1 of the root at its lowest value: 0.00, r0: 0.00, depth: 1.00
+
+=== 2026-11-30 size assays under holdGrain and under holdGrain + grainKeep (usual-water evolved world, each warmed 600 s under its rules; 500 s, 2 splits x 2 sides) ===
+03:15:47
+done hold 03:31:56
+done holdkeep 03:33:07
+{"warmed":600,"t":3800,"bodies":685,"grains":15367,"grainEnergy":12775,"set":"holdGrain=1,warm=600,save=<scratch>/big/U-hold.json.gz.part"}
+{"warmed":600,"t":3800,"bodies":754,"grains":11178,"grainEnergy":29323,"set":"holdGrain=1,grainKeep=1,warm=600,save=<scratch>/big/U-holdkeep.json.gz.part"}
+世界 U-hold（holdGrain=1）、500 秒、4 本 ｜ 体積 2 倍（長さ 1.26 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.306 対 0.220 ｜ 維持費 0.0822 対 0.0649 ｜ 収入 体表 0.0880 対 0.0713、口（粒） 0.0511 対 0.0441、口（他の身体） 0.0057 対 0.0054 ｜ 速さ 0.116 対 0.118 ｜ いた場所の水 0.165 対 0.172
+  育ち切った子の割合 0.22 対 0.20 ｜ 育ち切るまでの秒 124 対 98 ｜ 成体の割合 0.31 対 0.38 ｜ 成体 1 匹・1000 秒あたりの卵 23.2 対 24.3 ｜ 死因の内訳（飢え・寿命・食われた）：0.72 対 0.68、0.11 対 0.13、0.17 対 0.19
+  変えた側 ÷ そのまま（2 組）：体積 ×1.38（1.38、1.39） ｜ 維持費 ×1.27（1.26、1.27） ｜ 収入の合計 ×1.20（1.20、1.20） ｜ 体表 ×1.23（1.22、1.25） ｜ 口（粒） ×1.16（1.19、1.13） ｜ 口（他の身体） ×1.06（1.01、1.10） ｜ 速さ ×0.98（0.95、1.00） ｜ 出生 ×0.78（0.80、0.77） ｜ 死 ×0.73（0.74、0.72）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.73 ± 0.06（+0.79、+0.67） ｜ 後半 6 割だけで：+0.10 ± 0.14（+0.24、-0.04） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.48→0.51、0.52→0.66、0.50→0.49、0.50→0.67
+世界 U-hold（holdGrain=1）、500 秒、4 本 ｜ 体積 4 倍（長さ 1.59 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.520 対 0.216 ｜ 維持費 0.1189 対 0.0641 ｜ 収入 体表 0.1211 対 0.0745、口（粒） 0.0843 対 0.0411、口（他の身体） 0.0098 対 0.0054 ｜ 速さ 0.130 対 0.124 ｜ いた場所の水 0.161 対 0.183
+  育ち切った子の割合 0.18 対 0.22 ｜ 育ち切るまでの秒 135 対 102 ｜ 成体の割合 0.23 対 0.40 ｜ 成体 1 匹・1000 秒あたりの卵 26.9 対 24.9 ｜ 死因の内訳（飢え・寿命・食われた）：0.74 対 0.68、0.05 対 0.12、0.21 対 0.20
+  変えた側 ÷ そのまま（2 組）：体積 ×2.41（2.42、2.39） ｜ 維持費 ×1.85（1.86、1.84） ｜ 収入の合計 ×1.77（1.76、1.79） ｜ 体表 ×1.63（1.61、1.64） ｜ 口（粒） ×2.04（2.02、2.06） ｜ 口（他の身体） ×1.78（1.83、1.74） ｜ 速さ ×1.05（1.03、1.06） ｜ 出生 ×0.66（0.65、0.68） ｜ 死 ×0.74（0.74、0.74）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：-0.73 ± 0.08（-0.81、-0.66） ｜ 後半 6 割だけで：-1.15 ± 0.02（-1.13、-1.17） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.48→0.37、0.52→0.42、0.50→0.49、0.50→0.35
+世界 U-holdkeep（holdGrain=1,grainKeep=1）、500 秒、4 本 ｜ 体積 2 倍（長さ 1.26 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.298 対 0.207 ｜ 維持費 0.0802 対 0.0641 ｜ 収入 体表 0.0846 対 0.0704、口（粒） 0.0661 対 0.0481、口（他の身体） 0.0061 対 0.0057 ｜ 速さ 0.110 対 0.105 ｜ いた場所の水 0.162 対 0.171
+  育ち切った子の割合 0.21 対 0.19 ｜ 育ち切るまでの秒 129 対 104 ｜ 成体の割合 0.29 対 0.37 ｜ 成体 1 匹・1000 秒あたりの卵 32.3 対 27.3 ｜ 死因の内訳（飢え・寿命・食われた）：0.79 対 0.73、0.07 対 0.12、0.14 対 0.16
+  変えた側 ÷ そのまま（2 組）：体積 ×1.45（1.36、1.55） ｜ 維持費 ×1.25（1.21、1.29） ｜ 収入の合計 ×1.27（1.20、1.34） ｜ 体表 ×1.20（1.16、1.24） ｜ 口（粒） ×1.40（1.30、1.51） ｜ 口（他の身体） ×1.13（0.95、1.32） ｜ 速さ ×1.04（1.00、1.08） ｜ 出生 ×0.92（0.93、0.92） ｜ 死 ×0.79（0.78、0.79）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+1.63 ± 0.06（+1.69、+1.56） ｜ 後半 6 割だけで：+1.24 ± 0.01（+1.25、+1.23） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.47→0.68、0.53→0.72、0.52→0.65、0.48→0.71
+世界 U-holdkeep（holdGrain=1,grainKeep=1）、500 秒、4 本 ｜ 体積 4 倍（長さ 1.59 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.455 対 0.203 ｜ 維持費 0.1065 対 0.0641 ｜ 収入 体表 0.1083 対 0.0739、口（粒） 0.0896 対 0.0433、口（他の身体） 0.0069 対 0.0048 ｜ 速さ 0.122 対 0.105 ｜ いた場所の水 0.159 対 0.180
+  育ち切った子の割合 0.17 対 0.19 ｜ 育ち切るまでの秒 130 対 99 ｜ 成体の割合 0.24 対 0.39 ｜ 成体 1 匹・1000 秒あたりの卵 37.0 対 26.9 ｜ 死因の内訳（飢え・寿命・食われた）：0.84 対 0.75、0.03 対 0.11、0.12 対 0.13
+  変えた側 ÷ そのまま（2 組）：体積 ×2.25（2.17、2.34） ｜ 維持費 ×1.66（1.61、1.71） ｜ 収入の合計 ×1.68（1.65、1.71） ｜ 体表 ×1.46（1.42、1.51） ｜ 口（粒） ×2.10（2.14、2.07） ｜ 口（他の身体） ×1.41（1.42、1.40） ｜ 速さ ×1.16（1.19、1.13） ｜ 出生 ×0.85（0.86、0.85） ｜ 死 ×0.78（0.76、0.80）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.92 ± 0.36（+1.28、+0.55） ｜ 後半 6 割だけで：+0.23 ± 0.21（+0.44、+0.02） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.47→0.58、0.53→0.70、0.52→0.53、0.48→0.60
+BIG2-DONE
+--- per body-second, changed side / unchanged side (tools: <scratch>/big/tab.js over the result lines) ---
+U-base x2          n=4 | V c/u 0.258 0.203 | need 0.0751 0.0613 | skin 0.0912 0.0771 | grain 0.0365 0.0337 | net 0.0571 0.0552 | net/V 0.221 0.272 | full 0.38 0.43 | adults 0.36 0.44 | eggs 22.5 22.3 | birth 8.31 9.87 | death 7.96 10.68 | bodies 517
+U-base x4          n=4 | V c/u 0.418 0.196 | need 0.1030 0.0612 | skin 0.1145 0.0785 | grain 0.0533 0.0271 | net 0.0712 0.0478 | net/V 0.171 0.243 | full 0.35 0.44 | adults 0.28 0.45 | eggs 23.7 21.4 | birth 7.09 9.61 | death 7.21 10.02 | bodies 485
+U-hold x2          n=4 | V c/u 0.306 0.220 | need 0.0822 0.0649 | skin 0.0880 0.0713 | grain 0.0511 0.0441 | net 0.0626 0.0558 | net/V 0.205 0.253 | full 0.37 0.41 | adults 0.31 0.38 | eggs 23.2 24.3 | birth 7.31 9.32 | death 7.45 10.20 | bodies 554
+U-hold x4          n=4 | V c/u 0.520 0.216 | need 0.1189 0.0641 | skin 0.1211 0.0745 | grain 0.0843 0.0411 | net 0.0964 0.0570 | net/V 0.185 0.264 | full 0.34 0.42 | adults 0.23 0.40 | eggs 26.9 24.9 | birth 6.58 9.92 | death 7.42 10.02 | bodies 554
+U-holdkeep x2      n=4 | V c/u 0.298 0.207 | need 0.0802 0.0641 | skin 0.0846 0.0704 | grain 0.0661 0.0481 | net 0.0766 0.0601 | net/V 0.257 0.290 | full 0.37 0.41 | adults 0.29 0.37 | eggs 32.3 27.3 | birth 9.45 10.22 | death 8.79 11.19 | bodies 773
+U-holdkeep x4      n=4 | V c/u 0.455 0.203 | need 0.1065 0.0641 | skin 0.1083 0.0739 | grain 0.0896 0.0433 | net 0.0983 0.0579 | net/V 0.216 0.286 | full 0.35 0.42 | adults 0.24 0.39 | eggs 37.0 26.9 | birth 9.01 10.59 | death 8.78 11.28 | bodies 708
+U-keep x2          n=4 | V c/u 0.316 0.187 | need 0.0830 0.0601 | skin 0.0868 0.0685 | grain 0.0592 0.0324 | net 0.0698 0.0452 | net/V 0.221 0.242 | full 0.37 0.41 | adults 0.34 0.42 | eggs 23.8 22.5 | birth 8.28 9.39 | death 8.08 10.35 | bodies 607
+U-keep x4          n=4 | V c/u 0.498 0.182 | need 0.1128 0.0598 | skin 0.1158 0.0737 | grain 0.0763 0.0245 | net 0.0894 0.0427 | net/V 0.179 0.235 | full 0.35 0.42 | adults 0.29 0.43 | eggs 25.3 21.9 | birth 7.72 9.41 | death 8.38 10.36 | bodies 477
+U-keepnib x2       n=4 | V c/u 0.174 0.123 | need 0.0643 0.0514 | skin 0.0809 0.0683 | grain 0.0053 0.0037 | net 0.0222 0.0208 | net/V 0.127 0.169 | full 0.38 0.43 | adults 0.37 0.44 | eggs 14.5 15.6 | birth 5.52 6.94 | death 5.14 8.12 | bodies 387
+U-keepnib x4       n=4 | V c/u 0.296 0.121 | need 0.0897 0.0507 | skin 0.1060 0.0680 | grain 0.0114 0.0034 | net 0.0282 0.0211 | net/V 0.096 0.174 | full 0.34 0.44 | adults 0.28 0.43 | eggs 13.9 17.0 | birth 4.23 7.44 | death 4.79 7.76 | bodies 357
+--- scores ---
+ Scored 04:50 UTC, the size assays under the holding rule (500 s, 2 splits x 2 sides, each world warmed 600 s under its rules):
+    x2: as it is +1.16 +- 0.30 | holdGrain +0.73 +- 0.06 (+0.79, +0.67; late 60 % +0.10 +- 0.14) | holdGrain + grainKeep +1.63 +- 0.06 (+1.69, +1.56; late +1.24 +- 0.01).
+    x4: as it is +0.29 +- 0.41 | holdGrain -0.73 +- 0.08 (-0.81, -0.66; late -1.15 +- 0.02)       | holdGrain + grainKeep +0.92 +- 0.36 (+1.28, +0.55; late +0.23 +- 0.21).
+    K5 (x2 under holdGrain higher than as it is by 0.5, 0.45): MISS, and the other way: 0.43 lower.
+    K6 (x4 under holdGrain above 0 in both splits, 0.40): MISS, and the other way: below 0 in both splits, clearly.
+    K10 (x2 under both rules higher than as it is by 0.5, 0.35): MISS by the margin (+0.47), direction as predicted.
+    K11 (x4 under both rules above 0 in both splits, 0.35): HIT (+1.28, +0.55).
+    One of four. Not predicted at all: holding alone turns four times the volume from even to clearly losing. Per body-second (changed side against unchanged, x4):
+    net income per volume 0.185 against 0.264 under holdGrain, 0.216 against 0.286 under both, 0.171 against 0.243 as it is - the large side earns about 30 % less per volume
+    in every world (skin per volume x0.68, grains per volume x0.85, upkeep per volume x0.77). What differs between the worlds is births: the large side's births per body are
+    x0.66 of the unchanged side's under holdGrain, x0.85 under both, x0.74 as it is; deaths x0.74, x0.78, x0.72.
+    My reading (a guess, not measured): with holding alone the unchanged small bodies gain most (a small gut is filled by one held grain), and the grain stock is eaten down
+    (12775 units in the warmed world against 29323 with grainKeep), so the large side gains nothing it did not have. With grainKeep the large grains last and there is stock left.
