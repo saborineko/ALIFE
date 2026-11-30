@@ -2298,3 +2298,23 @@ p-1-1.json.gz t=3580 bodies 1365 | lifetime intake of the living: through skin 0
 p-0-1.json.gz t=3350 bodies 1034 | lifetime intake of the living: through skin 0.61, grains 0.35, flesh 0.04 | resting upkeep of all bodies 83.3/s, biomass 249.4 | in the water now: dissolved 1260 (mean per cell 0.263 of 1), in grains 16565 (8956 grains) | supply settings: nutrientRate undefined, grainRate 60, bottomRate 25, grainEnergy 40
 jointed bodies 936 of 1365 | length error: median 0.00 %, q99 2.1 %, above 5 %: 0, above 50 %: 0 | a joint past its stop by more than 0.1 rad: 23, by more than 1 rad: 6 | a point faster than 5/s: 0, 30/s: 0
 jointed bodies 596 of 1034 | length error: median 0.00 %, q99 0.0 %, above 5 %: 0, above 50 %: 0 | a joint past its stop by more than 0.1 rad: 5, by more than 1 rad: 1 | a point faster than 5/s: 4, 30/s: 1
+
+## 2026-11-30 22:20 UTC — twice as thick with and without slit, the food-limited usual-water world under the three rules: the second split, and both splits together
+# node tools/alife2-size-assay.js report <scratch>/big/h-slit-deep-2-2.cat   (slit=1)   and   <scratch>/big/g-hkg-deep-2-2.cat   (no slit); "-both.cat" = the two splits concatenated
+== h-slit-deep-2-2
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.334 対 0.225 ｜ 維持費 0.0800 対 0.0693 ｜ 収入 体表 0.0848 対 0.0838、口（粒） 0.0711 対 0.0592、口（他の身体） 0.0045 対 0.0064 ｜ 速さ 0.109 対 0.107 ｜ いた場所の水 0.185 対 0.185
+  育ち切った子の割合 0.17 対 0.20 ｜ 育ち切るまでの秒 91 対 78 ｜ 成体の割合 0.32 対 0.41 ｜ 成体 1 匹・1000 秒あたりの卵 32.6 対 30.6 ｜ 死因の内訳（飢え・寿命・食われた）：0.86 対 0.75、0.04 対 0.07、0.09 対 0.18
+  変えた側 ÷ そのまま（1 組）：体積 ×1.49 ｜ 維持費 ×1.15 ｜ 収入の合計 ×1.07 ｜ 体表 ×1.01 ｜ 口（粒） ×1.20 ｜ 口（他の身体） ×0.74 ｜ 速さ ×1.02 ｜ 出生 ×0.86 ｜ 死 ×0.91
+  増える速さの差：-0.68 ｜ 後半 6 割だけで：-0.73 ｜ 変えた側の割合（始め → 終わり、本ごと）：0.52→0.50、0.48→0.34
+== g-hkg-deep-2-2
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.349 対 0.226 ｜ 維持費 0.0829 対 0.0735 ｜ 収入 体表 0.0983 対 0.1060、口（粒） 0.0763 対 0.0751、口（他の身体） 0.0071 対 0.0092 ｜ 速さ 0.116 対 0.107 ｜ いた場所の水 0.203 対 0.207
+  育ち切った子の割合 0.16 対 0.22 ｜ 育ち切るまでの秒 81 対 57 ｜ 成体の割合 0.33 対 0.44 ｜ 成体 1 匹・1000 秒あたりの卵 34.8 対 33.9 ｜ 死因の内訳（飢え・寿命・食われた）：0.78 対 0.71、0.04 対 0.05、0.18 対 0.25
+  変えた側 ÷ そのまま（1 組）：体積 ×1.54 ｜ 維持費 ×1.13 ｜ 収入の合計 ×0.96 ｜ 体表 ×0.93 ｜ 口（粒） ×1.02 ｜ 口（他の身体） ×0.77 ｜ 速さ ×1.08 ｜ 出生 ×0.78 ｜ 死 ×0.86
+  増える速さの差：-1.18 ｜ 後半 6 割だけで：-1.27 ｜ 変えた側の割合（始め → 終わり、本ごと）：0.52→0.41、0.48→0.32
+== h-slit-deep both
+  変えた側 ÷ そのまま（2 組）：体積 ×1.52（1.54、1.49） ｜ 維持費 ×1.17（1.18、1.15） ｜ 収入の合計 ×1.10（1.13、1.07） ｜ 体表 ×1.04（1.07、1.01） ｜ 口（粒） ×1.22（1.23、1.20） ｜ 口（他の身体） ×0.90（1.05、0.74） ｜ 速さ ×1.04（1.05、1.02） ｜ 出生 ×0.85（0.84、0.86） ｜ 死 ×0.89（0.86、0.91）
+  増える速さの差：-0.44 ± 0.25（-0.19、-0.68） ｜ 後半 6 割だけで：-0.35 ± 0.37（+0.02、-0.73） ｜ 変えた側の割合：0.49→0.38、0.51→0.58、0.52→0.50、0.48→0.34
+== g-hkg-deep both
+  変えた側 ÷ そのまま（2 組）：体積 ×1.50（1.45、1.54） ｜ 維持費 ×1.13（1.13、1.13） ｜ 収入の合計 ×0.94（0.93、0.96） ｜ 体表 ×0.90（0.88、0.93） ｜ 口（粒） ×1.01（1.01、1.02） ｜ 口（他の身体） ×0.79（0.80、0.77） ｜ 速さ ×1.02（0.95、1.08） ｜ 出生 ×0.80（0.83、0.78） ｜ 死 ×0.89（0.91、0.86）
+  増える速さの差：-1.25 ± 0.08（-1.33、-1.18） ｜ 後半 6 割だけで：-1.70 ± 0.43（-2.14、-1.27） ｜ 変えた側の割合：0.49→0.35、0.51→0.33、0.52→0.41、0.48→0.32
+# H4 (with slit D between -0.8 and +0.8, 0.60): HIT. H5 (without slit D below -0.5, 0.75): HIT. Split by split slit lifts D by +1.14 and +0.50.
