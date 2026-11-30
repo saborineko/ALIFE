@@ -1346,6 +1346,28 @@ test('every rule of the catalog at once, three more worlds: what shows in a relo
       for (const key of Object.keys(a)) assert.strictEqual(JSON.stringify(b[key]), JSON.stringify(a[key]), 'seed ' + seed + ': "' + key + '" of the save is the same ' + n + ' steps after the reload'); } }
 });
 
+test('grainKeep: a grain lasts in proportion to its size; without the rule every grain lasts the same; saved and loaded the same', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0 }, o));
+  assert.strictEqual(A.engine.DEFAULTS.grainKeep, 0); assert.ok(A.rules.catalog.some(r => r.key === 'grainKeep' && r.default === 0), 'offered by the pages, off unless chosen');
+  // the time a grain is given: as before without the rule; with it, the same at size 0.3, half at 0.15, four times at 1.2
+  const w0 = empty({}), w1 = empty({ grainKeep: 1 }), mine = new Map([[w0, []], [w1, []]]);
+  for (const [size, k] of [[0.15, 0.5], [0.3, 1], [0.6, 2], [1.2, 4]]) { for (const w of [w0, w1]) { w.addFood(20, 20, size, 1, false, 90); mine.get(w).push(w.food[w.food.length - 1]); }
+    assert.strictEqual(w0.food[w0.food.length - 1].die, w0.t + 90); assert.ok(Math.abs(w1.food[w1.food.length - 1].die - (w1.t + 90 * k)) < 1e-9, 'size ' + size); }
+  // and so it is in the running world: after 100 s only the grains that are due are gone (nobody is there to eat them; the grains the world itself rains are not looked at)
+  const left = w => mine.get(w).filter(f => f.e > 0 && w.food.includes(f)).map(f => f.size).sort((a, b) => a - b).join();
+  for (let i = 0; i < 30 * 100; i++) { w0.step(); w1.step(); }
+  assert.strictEqual(left(w0), '', 'without the rule all four are gone after 100 s'); assert.strictEqual(left(w1), '0.6,1.2', 'with it the two large ones are still there');
+  for (let i = 0; i < 30 * 100; i++) w1.step(); assert.strictEqual(left(w1), '1.2'); for (let i = 0; i < 30 * 170; i++) w1.step(); assert.strictEqual(left(w1), '');
+  // switched on in a running world it holds for the grains that come from then on; those already there keep their time
+  const w2 = empty({}); w2.addFood(20, 20, 1.2, 1, false, 90); w2.enable({ grainKeep: 1 }); w2.addFood(30, 20, 1.2, 1, false, 90);
+  assert.strictEqual(w2.food[0].die, w2.t + 90); assert.ok(Math.abs(w2.food[1].die - (w2.t + 360)) < 1e-9);
+  // a world with residents: saved and loaded, it goes on exactly as the world that was not
+  const a = new A.engine.World({ seed: 12, grainKeep: 1 }); a.seedWith(A.genome.primordial(12)); for (let i = 0; i < 300; i++) a.step();
+  const b = A.engine.World.restore(JSON.parse(JSON.stringify(a.save()))); assert.strictEqual(b.grainKeep, 1);
+  for (let i = 0; i < 120; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save()));
+});
+
 test('advect: what is dissolved goes to and fro with the tide and is back after one tide; a body that does not swim stays in the same water; without the rule nothing of this', () => {
   for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
   const G = A.genome, empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0, nutrientStart: 1 }, o));

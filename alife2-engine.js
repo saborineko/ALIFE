@@ -166,6 +166,11 @@
                                           // this many times more slowly. With the usual mixing dissolved food evens out over about 50 units in the time it takes to regrow, far
                                           // more than a body travels in its life, so the water within a body's reach is all alike; in still water a body drains its own
                                           // surroundings and the water a few cells away is richer. The viewer's box sets 25.
+    grainKeep: 0,                         // 1 = a grain lasts in proportion to its size: the world's lifetime (grainLife, and bottomLife on the floor) holds for a grain of
+                                          //     size 0.3; one of 1.2 lasts four times as long, one of 0.15 half as long. As the world was, every grain vanished whole after
+                                          //     the same time whatever its size (90 s, a fifth of a body's life): 87 % of the grains' energy ended uneaten, and a large
+                                          //     grain was gone before a body could find it or stay at it. What is left of a grain when its time is up leaves the world as
+                                          //     before. Grains that were already there keep the time they had.
     advect: 0,                            // 1 = what is dissolved in the water (food, and the two substances bodies leak) is carried sideways with the tide, as bodies and
                                           //     grains are. 0 = the earlier rule: the tide moves bodies and grains, and what is dissolved stays where it is in the world's
                                           //     grid, so a drifting body is swept to and fro over the dissolved food (10 units each way every 90 s in the open sea): it cannot
@@ -445,6 +450,7 @@
       if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.grainKeep != null && !!o.grainKeep !== !!this.grainKeep) { this.grainKeep = o.grainKeep ? 1 : 0; this.log('世界の設定を変更：粒が大きさに比例して長もちする規則を' + (this.grainKeep ? '有効にした（これから現れる粒から。大きさ 0.3 の粒は今までどおり、1.2 の粒は 4 倍、0.15 の粒は半分の時間で消える）' : '無効にした（これから現れる粒は、大きさによらず同じ時間で消える）')); }
       if (o.advect != null && !!o.advect !== !!this.advect) { this.advect = o.advect ? 1 : 0; this.log('世界の設定を変更：水に溶けたもの（栄養・匂い）が潮と一緒に横へ運ばれる規則を' + (this.advect ? '有効にした' : '無効にした（溶けたものは格子に留まり、身体と粒だけが運ばれる）')); }
       if (o.still != null && o.still !== this.still) { this.still = o.still > 0 ? o.still : 0; this.log('世界の設定を変更：混ざりにくい水（水に溶けたものが隣のマスへ移る速さを遅くする）を' + (this.still > 0 ? '有効にした（' + this.still + ' 分の 1）' : '無効にした')); }
       if (o.vents != null && !!o.vents !== !!this.vents) { this.vents = o.vents ? 1 : 0; if (this.vents) this.ventInit(); else { this.ventList = null; this.vf = null; } this.log('世界の設定を変更：溶存栄養の湧き場（回復の速さを狭い場所に集める。世界全体の回復の力は同じ）を' + (this.vents ? '有効にした（' + this.ventList.length + ' か所、半径 ' + this.ventRadius + '、約 ' + this.ventLife + ' 秒で場所が変わる）' : '無効にした')); }
@@ -955,7 +961,7 @@
     // matter a body loses goes into the water at that place (recycle: 1). In the ledger it stays listed under what it was lost as, and again as inflow under 'recycled'.
     giveBack(x, y, e) { if (!(e > 0)) return; this.nut[this.cellAt(x, clamp(y, 0, this.H - 0.01))] += e; if (this.ledger) this.ledger.recycled += e; }
     grainClass(k) { if (!this.rainSizes) { this.rainSizes = new Set([...this.grainSizes, ...this.bottomSize].map(String)); if (this.regions) for (const q of this.regions) for (const z of q.grains.sizes) this.rainSizes.add(String(z)); } if (!this.rainSizes.has(k)) k = '死骸'; return this.grains[k] || (this.grains[k] = { in: 0, eaten: 0, expired: 0, tooBig: 0, gutFull: 0 }); } // grains of any other size came from dead bodies
-    addFood(x, y, size, e, fixed, life) { const f = { x: ((x % this.W) + this.W) % this.W, y: clamp(y, 0.5, this.H - 0.5), size, e, fixed, die: this.t + life }; if (this.ledger) { if (!this.corpse) this.ledger.rain += e; f.c = this.corpse ? '死骸' : String(size); this.grainClass(f.c).in += e; } this.food.push(f); }
+    addFood(x, y, size, e, fixed, life) { const f = { x: ((x % this.W) + this.W) % this.W, y: clamp(y, 0.5, this.H - 0.5), size, e, fixed, die: this.t + (this.grainKeep ? life * size / 0.3 : life) }; /* (grainKeep) a larger grain lasts longer */ if (this.ledger) { if (!this.corpse) this.ledger.rain += e; f.c = this.corpse ? '死骸' : String(size); this.grainClass(f.c).in += e; } this.food.push(f); }
 
     stepFood(dt) {
       const r = this.rand;
