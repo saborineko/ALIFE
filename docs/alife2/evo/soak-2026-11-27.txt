@@ -2140,3 +2140,30 @@ speed, every other job stopped (ms per step): reference world, 344 bodies, engin
    holdGrain + grainKeep: bodies 993,  V 0.461 (q90 1.07, max 2.37), segments 2, kinds of part 1, mouths 2, mouth width 0.667, thickness at its lowest 0.68, gut 0.587, muscle 0.011, nerve 0.100, biomass 259.3
    + gutRate 10:          bodies 1037, V 0.464 (q90 1.14, max 2.16), segments 3, kinds of part 2, mouths 3, mouth width 0.439, thickness at its lowest 0.68, gut 0.474, muscle 0.092, nerve 0.098, biomass 278.2
    the all-rules world as it is, t = 10000 -> 13000: bodies 577 -> 466, V 0.133 -> 0.127 (max 0.90 -> 1.90), thickness at its lowest 0.79 -> 0.89, gut 0.543 -> 0.597, nerve 0.177 -> 0.068, biomass 80.4 -> 74.0 (its partner under the three rules is still running)
+
+=== 2026-11-30 (night) who is thin: adults by the share of their lifetime intake that came through mouths (<scratch>/evo4/who-thin.js) ===
+end-U-asis.json.gz t=6200 adults with intake 245 | share of lifetime intake through mouths: median 0.07, q90 0.55 | rank correlation of the thickness gene with: mouth share 0.19, volume 0.32, muscle share -0.23
+   mouth share under 0.1                   n  139 | thickness gene median 0.120, q90 0.234, at its lowest 0.71, below 0.5: 1.00 | V 0.117 | muscle share 0.027 | segments 1 | eggs laid (mean) 1.52
+   0.1 to 0.5                              n   72 | thickness gene median 0.120, q90 0.239, at its lowest 0.57, below 0.5: 1.00 | V 0.111 | muscle share 0.018 | segments 1 | eggs laid (mean) 2.11
+   0.5 and more                            n   34 | thickness gene median 0.204, q90 0.204, at its lowest 0.47, below 0.5: 1.00 | V 0.265 | muscle share 0.088 | segments 2 | eggs laid (mean) 4.41
+   flesh of others above a tenth of intake n   17 | thickness gene median 0.120, q90 0.204, at its lowest 0.53, below 0.5: 1.00 | V 0.292 | muscle share 0.095 | segments 2 | eggs laid (mean) 5.82
+end-U-holdkeep.json.gz t=6200 adults with intake 291 | share of lifetime intake through mouths: median 0.53, q90 0.70 | rank correlation of the thickness gene with: mouth share -0.18, volume -0.04, muscle share 0.11
+   mouth share under 0.1                   n   79 | thickness gene median 0.125, q90 0.189, at its lowest 0.41, below 0.5: 1.00 | V 0.156 | muscle share 0.025 | segments 2 | eggs laid (mean) 1.46
+   0.1 to 0.5                              n   61 | thickness gene median 0.120, q90 0.239, at its lowest 0.69, below 0.5: 1.00 | V 0.226 | muscle share 0.025 | segments 2 | eggs laid (mean) 2.61
+   0.5 and more                            n  151 | thickness gene median 0.120, q90 0.252, at its lowest 0.81, below 0.5: 1.00 | V 0.659 | muscle share 0.003 | segments 2 | eggs laid (mean) 6.87
+   flesh of others above a tenth of intake n   21 | thickness gene median 0.120, q90 0.161, at its lowest 0.86, below 0.5: 1.00 | V 0.606 | muscle share 0.011 | segments 2 | eggs laid (mean) 8.33
+end-U-hkg.json.gz t=6200 adults with intake 339 | share of lifetime intake through mouths: median 0.33, q90 0.62 | rank correlation of the thickness gene with: mouth share 0.12, volume 0.30, muscle share -0.19
+   mouth share under 0.1                   n   93 | thickness gene median 0.120, q90 0.140, at its lowest 0.68, below 0.5: 0.99 | V 0.111 | muscle share 0.108 | segments 2 | eggs laid (mean) 1.28
+   0.1 to 0.5                              n  150 | thickness gene median 0.120, q90 0.173, at its lowest 0.72, below 0.5: 0.99 | V 0.359 | muscle share 0.102 | segments 3 | eggs laid (mean) 4.71
+   0.5 and more                            n   96 | thickness gene median 0.120, q90 0.234, at its lowest 0.60, below 0.5: 0.99 | V 0.704 | muscle share 0.069 | segments 4 | eggs laid (mean) 6.93
+   flesh of others above a tenth of intake n   36 | thickness gene median 0.140, q90 0.302, at its lowest 0.44, below 0.5: 1.00 | V 0.652 | muscle share 0.059 | segments 5 | eggs laid (mean) 6.00
+world.json.gz t=2130 adults with intake 371 | share of lifetime intake through mouths: median 0.48, q90 0.72 | rank correlation of the thickness gene with: mouth share 0.10, volume 0.12, muscle share 0.19
+   mouth share under 0.1                   n   50 | thickness gene median 1.000, q90 1.156, at its lowest 0.00, below 0.5: 0.00 | V 0.393 | muscle share 0.000 | segments 5 | eggs laid (mean) 2.34
+   0.1 to 0.5                              n  146 | thickness gene median 1.000, q90 1.324, at its lowest 0.05, below 0.5: 0.05 | V 0.480 | muscle share 0.001 | segments 5 | eggs laid (mean) 3.83
+   0.5 and more                            n  175 | thickness gene median 1.000, q90 1.324, at its lowest 0.01, below 0.5: 0.01 | V 0.594 | muscle share 0.000 | segments 5 | eggs laid (mean) 6.90
+   flesh of others above a tenth of intake n   28 | thickness gene median 1.145, q90 1.324, at its lowest 0.00, below 0.5: 0.00 | V 0.480 | muscle share 0.010 | segments 64 | eggs laid (mean) 6.75
+end-A-asis.json.gz t=13000 adults with intake 220 | share of lifetime intake through mouths: median 0.08, q90 0.61 | rank correlation of the thickness gene with: mouth share -0.00, volume 0.00, muscle share 0.10
+   mouth share under 0.1                   n  118 | thickness gene median 0.120, q90 0.125, at its lowest 0.88, below 0.5: 1.00 | V 0.117 | muscle share 0.033 | segments 4 | eggs laid (mean) 1.07
+   0.1 to 0.5                              n   59 | thickness gene median 0.120, q90 0.124, at its lowest 0.90, below 0.5: 1.00 | V 0.101 | muscle share 0.000 | segments 4 | eggs laid (mean) 1.78
+   0.5 and more                            n   43 | thickness gene median 0.120, q90 0.120, at its lowest 0.91, below 0.5: 1.00 | V 0.438 | muscle share 0.025 | segments 7 | eggs laid (mean) 3.44
+   flesh of others above a tenth of intake n    9 | thickness gene median 0.120, q90 0.124, at its lowest 0.89, below 0.5: 1.00 | V 0.444 | muscle share 0.044 | segments 7 | eggs laid (mean) 2.22
