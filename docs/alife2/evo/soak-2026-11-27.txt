@@ -1923,3 +1923,67 @@ Two runs of 3000 s under each engine, same random numbers (1 and 2), same script
     So the engine version is not the cause: the population grows after the save under the old engine too (5 of 6 untreated runs end above anything in 98.6 % of its recorded past).
     The save's own record shows what was going on when it was taken: over its last 5000 s the mean speed of bodies rose from about 0.1 to 0.25 and segments from 4 to 5
     (swimming by muscle and joints had just spread). The world was at the start of a change, not at rest. I did not look at that record before treating the save as a steady baseline.
+
+=== 2026-11-30 which genes sit at the edge of what they are allowed (<scratch>/meet/bounds.js; adults; one vote per body: the kind of part with most of its volume; 'low'/'HIGH' = share within 1 % of the range from that edge; m = mean) ===
+worlds: user-t51710 (52) | end-asis-4 (40) | end-rules-1 (43) | user-t149262 (2) | plain-evolved (220) | end-U-asis (245) | A3-3 (245)
+part.depth            [0.12, 3]     low 1.00 m0.12    low 0.97 m0.13    low 1.00 m0.12    low 1.00 m0.12    low 0.05 m0.63    low 0.62 m0.18    low 0.95 m0.13    
+part.range            [0.02, 1.6]     -      m0.95      -      m1.11      -      m1.00    HIGH 1.00 m1.60     -      m0.77      -      m0.89    low 0.01 m0.49    
+part.mouth            [0, 1]          -      m0.26      -      m0.38      -      m0.34    HIGH 1.00 m1.00     -      m0.40      -      m0.41      -      m0.54    
+part.leak             [0.02, 1]       -      m0.59      -      m0.60      -      m0.68    HIGH 1.00 m0.99   HIGH 0.53 m0.98   HIGH 0.24 m0.93   HIGH 0.46 m0.96   
+part.ear              [0, 1]        low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 0.88 m0.01    low 0.53 m0.03    low 0.39 m0.06    
+part.voice            [0, 1]        low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 0.30 m0.02    low 0.40 m0.02    low 0.37 m0.07    
+part.gland            [0, 1]        low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 1.00 m0.00    low 0.37 m0.06    
+rule.hi               [0, 1]        HIGH 0.17 m0.90   HIGH 0.28 m0.94   HIGH 0.15 m0.96     -      m0.62    HIGH 1.00 m1.00   HIGH 0.70 m0.97   HIGH 0.68 m0.98   
+part.armor            [0, 1]        low 0.98 m0.00    low 0.80 m0.00    low 0.98 m0.00      -      m0.06    low 0.88 m0.01    low 0.87 m0.01    low 0.83 m0.01    
+rule.lo               [0, 1]        low 0.01 m0.24    low 0.05 m0.19      -      m0.29    low 0.67 m0.01    low 0.91 m0.00    low 0.93 m0.01    low 0.71 m0.02    
+part.cilia            [0, 1]        low 0.92 m0.00    low 0.78 m0.01    low 0.91 m0.00      -      m0.10    low 0.10 m0.13    low 0.44 m0.03    low 0.52 m0.02    
+part.vessel           [0, 1]        low 0.85 m0.02    low 0.45 m0.06    low 0.23 m0.11      -      m0.18    low 0.91 m0.01    low 0.57 m0.03    low 0.38 m0.06    
+part.amp              [0, 1]          -      m0.50      -      m0.49      -      m0.53      -      m0.75    low 0.84 m0.01    low 0.73 m0.02    low 0.53 m0.06    
+part.eye              [0, 1]        low 0.29 m0.07    low 0.23 m0.04    low 0.74 m0.01      -      m0.11    low 0.81 m0.01    low 0.48 m0.03    low 0.62 m0.02    
+rule.repeat           [1, 28]       low 0.02 m3.68      -      m4.54      -      m5.10    low 0.33 m5.67    low 0.77 m1.33    low 0.57 m1.54    low 0.35 m2.37    
+part.skin             [0, 1]        low 0.25 m0.06    low 0.28 m0.10    low 0.26 m0.06      -      m0.36    low 0.05 m0.14    low 0.58 m0.03    low 0.77 m0.01    
+part.beat             [-1, 1]       HIGH 0.02 m0.72     -      m0.46      -      m0.76      -      m0.85    HIGH 0.76 m0.98   HIGH 0.52 m0.94   HIGH 0.16 m0.73   
+part.nerve            [0, 1]        low 0.69 m0.03    low 0.70 m0.02    low 0.70 m0.01      -      m0.04    low 0.07 m0.13    low 0.24 m0.13    low 0.16 m0.21    
+part.adapt            [0, 1]        low 0.08 m0.18      -      m0.14    low 0.05 m0.14      -      m0.44    low 0.68 m0.02    low 0.66 m0.04    low 0.27 m0.11    
+part.steer            [0, 1]        low 0.35 m0.05    low 0.42 m0.05    low 0.09 m0.05      -      m0.08    low 0.65 m0.02    low 0.61 m0.02    low 0.33 m0.10    
+segments of the body  [1, 64]         -      m5.00      -      m6.50      -      m7.65      -      m15.00   low 0.61 m1.97    low 0.52 m2.18    low 0.08 m4.06    
+part.gut              [0, 1]        HIGH 0.08 m0.89   HIGH 0.57 m0.94   HIGH 0.05 m0.86     -      m0.88      -      m0.59      -      m0.55      -      m0.54    
+part.muscle           [0, 1]          -      m0.36      -      m0.32      -      m0.32      -      m0.44    low 0.30 m0.05    low 0.43 m0.04    low 0.52 m0.07    
+part.r0               [0.03, 4]       -      m0.68    low 0.03 m0.89      -      m1.28      -      m1.11    low 0.32 m0.14    low 0.44 m0.10    low 0.15 m0.29    
+rule.off              [0, 1.2]        -      m0.36      -      m0.36    low 0.33 m0.32      -      m0.70    low 0.35 m0.39    low 0.33 m0.39    low 0.42 m0.26    
+part.grip             [0, 1]        low 0.08 m0.13    low 0.07 m0.21      -      m0.09      -      m0.13    low 0.35 m0.04    low 0.40 m0.04    low 0.24 m0.06    
+rule.at               [0, 1]          -      m0.78      -      m0.77      -      m0.75    HIGH 0.33 m0.73   HIGH 0.01 m0.48   low 0.28 m0.37    low 0.01 m0.53    
+rule.swell            [-0.6, 2]     low 0.04 m-0.12     -      m-0.02     -      m-0.01   low 0.33 m0.34    low 0.01 m-0.01     -      m0.09      -      m0.03    
+part.store            [0, 1]          -      m0.32      -      m0.25    low 0.05 m0.23      -      m0.25    low 0.22 m0.06    low 0.30 m0.06    low 0.25 m0.08    
+part.bend             [0, 0.5]        -      m0.10      -      m0.10      -      m0.10      -      m0.10    low 0.01 m0.15    low 0.02 m0.14    low 0.18 m0.04    
+part.bias             [-1, 1]         -      m-0.46   low 0.13 m-0.69     -      m-0.58     -      m-0.78     -      m-0.19     -      m-0.07     -      m-0.05   
+part.nUse             [0.02, 1]       -      m0.15      -      m0.15      -      m0.15      -      m0.15      -      m0.15      -      m0.15    low 0.12 m0.15    
+part.pitch            [0, 1]          -      m0.50      -      m0.50      -      m0.50      -      m0.50      -      m0.49      -      m0.43    low 0.07 m0.31    
+part.hWide            [0.05, 1]       -      m0.30      -      m0.30      -      m0.30      -      m0.30      -      m0.29    low 0.01 m0.25    low 0.06 m0.21    
+part.r1               [0.01, 4]       -      m2.19      -      m2.40      -      m2.55      -      m3.04    low 0.01 m0.45      -      m0.44    low 0.03 m0.43    
+part.nK               [-4, 4]         -      m0.05      -      m0.19      -      m-0.36     -      m0.30      -      m-0.01     -      m-0.08   low 0.03 m0.17    
+rule.scale            [0.5, 1.25]     -      m0.84      -      m0.82      -      m0.80      -      m0.63      -      m0.76      -      m0.73    low 0.03 m0.77    
+birth                 [0.2, 0.9]      -      m0.45      -      m0.51      -      m0.56      -      m0.63    low 0.02 m0.29    low 0.02 m0.32      -      m0.44    
+part.nC               [-4, 4]         -      m-0.43     -      m-0.67     -      m0.27      -      m2.29      -      m-0.04     -      m0.27    HIGH 0.02 m1.05   
+part.len              [0.15, 8]       -      m2.13      -      m2.46      -      m2.32      -      m3.56    low 0.01 m2.16      -      m3.86      -      m2.55    
+part.freq             [0.25, 3]       -      m1.77      -      m1.76      -      m1.83      -      m2.73      -      m0.93      -      m0.96      -      m1.26    
+part.gonad            [0, 1]          -      m0.51      -      m0.42      -      m0.45      -      m0.48      -      m0.31      -      m0.38      -      m0.40    
+part.mTurn            [-1.5, 1.5]     -      m0.75      -      m0.71      -      m0.53      -      m1.04      -      m-0.04     -      m-0.03     -      m-0.07   
+part.hTune            [0, 1]          -      m0.50      -      m0.50      -      m0.50      -      m0.50      -      m0.57      -      m0.53      -      m0.47    
+part.stiff            [0, 1]          -      m0.20      -      m0.19      -      m0.15      -      m0.08      -      m0.39      -      m0.38      -      m0.42    
+part.skew             [-0.9, 0.9]     -      m0.28      -      m0.34      -      m0.26      -      m0.81      -      m-0.05     -      m-0.05     -      m0.04    
+part.nP               [-4, 4]         -      m0.51      -      m0.96      -      m1.15      -      m0.92      -      m0.17      -      m-0.02     -      m0.25    
+part.nH               [-4, 4]         -      m0.57      -      m0.56      -      m1.36      -      m1.66      -      m-0.04     -      m0.12      -      m0.01    
+part.nB               [-2, 2]         -      m-0.18     -      m-0.21     -      m-0.42     -      m1.87      -      m-0.00     -      m0.05      -      m-0.01   
+part.mCil             [-1.5, 1.5]     -      m0.32      -      m0.62      -      m0.65      -      m-0.78     -      m0.18      -      m0.15      -      m-0.02   
+part.mJoint           [-1, 1]         -      m0.18      -      m0.29      -      m0.11      -      m0.77      -      m0.14      -      m0.05      -      m0.09    
+part.sA               [-4, 4]         -      m0.00      -      m0.00      -      m0.00      -      m-1.57     -      m0.09      -      m0.04      -      m0.32    
+part.sB               [-4, 4]         -      m0.00      -      m0.00      -      m0.00      -      m0.72      -      m-0.01     -      m-0.28     -      m-0.17   
+part.vE               [-4, 4]         -      m0.00      -      m0.00      -      m0.00      -      m1.21      -      m-0.70     -      m-0.63     -      m0.15    
+part.sT               [-4, 4]         -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m0.05      -      m-0.07     -      m-0.14   
+part.sW               [-4, 4]         -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m-0.18     -      m0.18      -      m0.27    
+part.mBite            [-1.5, 1.5]     -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m-0.00     -      m0.02      -      m-0.00   
+part.hE               [-4, 4]         -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m-1.18     -      m-0.41     -      m0.42    
+part.mVoice           [-1.5, 1.5]     -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m-0.11     -      m0.09      -      m0.01    
+part.mSec             [-1.5, 1.5]     -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m0.00    
+part.nLife            [-1, 1]         -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m0.00      -      m-0.17   

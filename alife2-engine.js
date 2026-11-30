@@ -185,6 +185,13 @@
                                           //     body's resting upkeep in bodies that are already half gut (measured on the residents of four evolved worlds; 0.6 in the
                                           //     all-rules world), so no body plan could live on grains whatever it did, and skin - which needs no search - paid as well.
                                           //     Animals take in 5-10 times their resting needs when food is there. How much a gut holds (C.gutCap) is not changed.
+    slit: 0,                              // 1 = the opening of a mouth is as wide as the tip of its segment and as high as the segment is thick there. As the world was,
+                                          //     a mouth was a round opening as wide as the tip whatever the thickness, so a body as thin as paper tore and swallowed as
+                                          //     much as a round one: thickness out of the plane was nothing but a cost, and the gene for it sat at its lowest allowed
+                                          //     value in 95-100 % of the adults of every long-run world (the only gene of shape that did). With the rule, what a mouth
+                                          //     tears per second, from a grain or from tissue, goes with the area of the opening (width x thickness instead of width x
+                                          //     width), and a grain is swallowed whole only if it also passes the thickness. How far a mouth reaches in the plane does
+                                          //     not change. A segment as thick as it is wide eats exactly as before.
     advect: 0,                            // 1 = what is dissolved in the water (food, and the two substances bodies leak) is carried sideways with the tide, as bodies and
                                           //     grains are. 0 = the earlier rule: the tide moves bodies and grains, and what is dissolved stays where it is in the world's
                                           //     grid, so a drifting body is swept to and fro over the dissolved food (10 units each way every 90 s in the open sea): it cannot
@@ -464,6 +471,7 @@
       if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.slit != null && !!o.slit !== !!this.slit) { this.slit = o.slit ? 1 : 0; this.log('世界の設定を変更：口の開きを幅 × 厚さにする規則を' + (this.slit ? '有効にした（薄い身体の口は細い隙間になる。厚さが幅と同じ身体は今までどおり）' : '無効にした（口は厚さによらず、先端の幅の丸い開きに戻る）')); }
       if (o.gutRate != null && (o.gutRate > 0 ? o.gutRate : 0) !== this.gutRate) { this.gutRate = o.gutRate > 0 ? o.gutRate : 0; this.log('世界の設定を変更：胃の消化の速さを' + (this.gutRate > 0 ? ' ' + this.gutRate + ' 倍にした（胃に入る量は変わらない）' : '元の速さに戻した')); }
       if (o.holdGrain != null && !!o.holdGrain !== !!this.holdGrain) { this.holdGrain = o.holdGrain ? 1 : 0; if (!this.holdGrain) { for (const f of this.food) if (f.h != null) this.letGo(f); for (const b of this.bodies) b.hold = null; } this.log('世界の設定を変更：口が削っている粒を離さない規則を' + (this.holdGrain ? '有効にした（粒を削って食べる規則が有効な世界でだけ働く）' : '無効にした（つかまれていた粒は、いまの場所からまた水に運ばれる）')); }
       if (o.grainKeep != null && !!o.grainKeep !== !!this.grainKeep) { this.grainKeep = o.grainKeep ? 1 : 0; this.log('世界の設定を変更：粒が大きさに比例して長もちする規則を' + (this.grainKeep ? '有効にした（これから現れる粒から。大きさ 0.3 の粒は今までどおり、1.2 の粒は 4 倍、0.15 の粒は半分の時間で消える）' : '無効にした（これから現れる粒は、大きさによらず同じ時間で消える）')); }
@@ -875,7 +883,8 @@
       const C = A.organs.C, room = e.prof.gutCap - e.G; if (room <= 1e-9 || v.prof.V <= 1e-9) return false;
       const q = v.b.segs[j], hp = v.hp || (v.hp = new Array(v.b.segs.length).fill(1)), vol = Math.PI * (q.r0 + q.r1) / 2 * (q.z0 + q.z1) / 2 * q.len;
       if (gape == null) gape = m.gape;
-      let dv = Math.min(C.bite * gape * gape * (0.4 + 1.2 * s.p.muscle) * Math.max(0.05, 1 - 0.85 * q.p.armor - 0.3 * q.p.skin) * dt, vol * hp[j]); if (dv <= 0) return false;
+      const ka = this.slit && s.r1 > 0 ? s.z1 / s.r1 : 1; // (slit) the opening's area against a round one of the same width
+      let dv = Math.min(C.bite * gape * gape * (0.4 + 1.2 * s.p.muscle) * Math.max(0.05, 1 - 0.85 * q.p.armor - 0.3 * q.p.skin) * dt * ka, vol * hp[j]); if (dv <= 0) return false;
       const per = C.flesh * C.build + (Math.max(0, v.E) + v.G) / v.prof.V; if (dv * per > room) dv = room / per;
       const share = Math.min(1, dv / v.prof.V), eE = Math.max(0, v.E) * share, eG = v.G * share, got = C.flesh * C.build * dv + eE + eG;
       v.E -= eE; v.G -= eG; hp[j] -= dv / vol; if (hp[j] < 1e-6) hp[j] = 0; q.torn += dv / vol / dt;
@@ -1079,9 +1088,11 @@
         this.nut = nut2; this.nut2 = nut;
       }
     }
+    // (slit) the widest thing a body could swallow whole: over its mouths, the smaller of the opening's width and its thickness. Kept until the body's organs change.
+    fitOf(o) { if (o.fitFor !== o.prof) { let f = 0; for (const m of o.prof.mouths) { const q = o.b.segs[m.seg], k = q && q.r1 > 0 ? q.z1 / q.r1 : 1, v = m.gape * (k < 1 ? k : 1); if (v > f) f = v; } o.fit = f; o.fitFor = o.prof; } return o.fit; }
     sense(o) {
       const b = o.b, root = b.segs[0], R = o.prof.sense, fx = -root.dx, fy = -root.dy, hx = root.ax, hy = root.ay;
-      const edible = o.prof.gape * 1.3;
+      const edible = (this.slit ? this.fitOf(o) : o.prof.gape) * 1.3;
       let sx = 0, sy = 0; const c0 = Math.floor((hx - R) / this.cell), c1 = Math.floor((hx + R) / this.cell), r0 = Math.max(0, Math.floor((hy - R) / this.cell)), r1 = Math.min(this.rows - 1, Math.floor((hy + R) / this.cell));
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) for (const f of this.grid[r * this.cols + ((c % this.cols) + this.cols) % this.cols]) {
         let dx = f.x - hx; if (dx > this.W / 2) dx -= this.W; else if (dx < -this.W / 2) dx += this.W;
@@ -1105,6 +1116,7 @@
     step() {
       const dt = this.dt, C = A.organs.C, P = A.physics, lg = this.ledger;
       const gutRate = this.gutRate > 0 ? this.gutRate : 1; // (gutRate) how fast guts digest in this world
+      const slit = !!this.slit; // (slit) a mouth's opening is width x thickness
       const nf = this.nervePrice > 0 ? this.nervePrice : 1, spike = nf === 1 ? C.spike : C.spike * nf, syn = nf === 1 ? C.synapse : C.synapse * nf; // (nervePrice) the price of signals and of connections in this world
       this.stepFood(dt);
       if (this.sound) this.stepSound();
@@ -1158,30 +1170,30 @@
         }
         // income: mouth -> gut
         for (const m0 of pr.mouths) {
-          const s = b.segs[m0.seg], ci = this.cellAt(s.bx, clamp(s.by, 0, this.H - 0.01)), m = s.mo == null || s.mo >= 1 ? m0 : { seg: m0.seg, gape: m0.gape * s.mo }, g0 = o.G; if (this.learn && s.ate) s.ate = s.ate > 1e-6 ? s.ate * 0.97 : 0; if (m.gape <= 0) continue;
+          const s = b.segs[m0.seg], ci = this.cellAt(s.bx, clamp(s.by, 0, this.H - 0.01)), m = s.mo == null || s.mo >= 1 ? m0 : { seg: m0.seg, gape: m0.gape * s.mo }, g0 = o.G, ka = slit && s.r1 > 0 ? s.z1 / s.r1 : 1, kf = ka < 1 ? ka : 1; /* (slit) the opening's area and the room a grain must pass, against a round opening of the same width */ if (this.learn && s.ate) s.ate = s.ate > 1e-6 ? s.ate * 0.97 : 0; if (m.gape <= 0) continue;
           const hf = o.hold && o.hold.hs === m0.seg ? o.hold : null;
           if (hf && hf.e > 0 && o.G < pr.gutCap) { // (holdGrain) the grain this mouth holds: a piece, as below
-            const take = Math.min(hf.e, pr.gutCap - o.G, C.bite * m.gape * m.gape * (0.4 + 1.2 * s.p.muscle) * this.grainEnergy * dt);
+            const take = Math.min(hf.e, pr.gutCap - o.G, C.bite * m.gape * m.gape * (0.4 + 1.2 * s.p.muscle) * this.grainEnergy * dt * ka);
             if (lg) this.grainClass(hf.c || String(hf.size)).eaten += take;
             hf.e -= take; o.G += take; o.eaten += take; this.counts.eaten += take; hf.size = Math.cbrt(Math.max(hf.e, 0) / this.grainEnergy) || hf.size; if (hf.e < 1e-9) hf.e = 0;
           }
           for (const f of this.grid[ci]) {
             if (f === hf) continue;
-            if (this.nibble && f.e > 0 && (f.size > m.gape * 1.3 || o.G + f.e > pr.gutCap) && o.G < pr.gutCap) { // too much to swallow: take a piece
+            if (this.nibble && f.e > 0 && (f.size > m.gape * 1.3 * kf || o.G + f.e > pr.gutCap) && o.G < pr.gutCap) { // too much to swallow: take a piece
               let dx = f.x - s.bx; if (dx > this.W / 2) dx -= this.W; else if (dx < -this.W / 2) dx += this.W;
               if (Math.sqrt(dx * dx + (f.y - s.by) * (f.y - s.by)) < m.gape + f.size * 0.5) {
-                const take = Math.min(f.e, pr.gutCap - o.G, C.bite * m.gape * m.gape * (0.4 + 1.2 * s.p.muscle) * this.grainEnergy * dt);
+                const take = Math.min(f.e, pr.gutCap - o.G, C.bite * m.gape * m.gape * (0.4 + 1.2 * s.p.muscle) * this.grainEnergy * dt * ka);
                 if (lg) this.grainClass(f.c || String(f.size)).eaten += take;
                 f.e -= take; o.G += take; o.eaten += take; this.counts.eaten += take; f.size = Math.cbrt(Math.max(f.e, 0) / this.grainEnergy) || f.size; if (f.e < 1e-9) f.e = 0;
                 if (this.holdGrain && !o.hold && f.h == null && f.e > 0) { o.hold = f; f.h = o.id; f.hs = m0.seg; f.ox = dx; f.oy = f.y - s.by; f.ht = this.tick; } // (holdGrain) and keeps hold of it
               }
               continue;
             }
-            if (lg && f.e > 0 && (f.size > m.gape * 1.3 || o.G + f.e > pr.gutCap)) { // (ledger only) a mouth that reaches a grain it cannot take: note once why
+            if (lg && f.e > 0 && (f.size > m.gape * 1.3 * kf || o.G + f.e > pr.gutCap)) { // (ledger only) a mouth that reaches a grain it cannot take: note once why
               let dx = f.x - s.bx; if (dx > this.W / 2) dx -= this.W; else if (dx < -this.W / 2) dx += this.W;
-              if (Math.sqrt(dx * dx + (f.y - s.by) * (f.y - s.by)) < m.gape + f.size * 0.5) { const gc = this.grainClass(f.c || String(f.size)); if (f.size > m.gape * 1.3) { if (!f.tb) { f.tb = 1; gc.tooBig += f.e; } } else if (!f.gf) { f.gf = 1; gc.gutFull += f.e; } }
+              if (Math.sqrt(dx * dx + (f.y - s.by) * (f.y - s.by)) < m.gape + f.size * 0.5) { const gc = this.grainClass(f.c || String(f.size)); if (f.size > m.gape * 1.3 * kf) { if (!f.tb) { f.tb = 1; gc.tooBig += f.e; } } else if (!f.gf) { f.gf = 1; gc.gutFull += f.e; } }
             }
-            if (f.e <= 0 || f.size > m.gape * 1.3 || o.G + f.e > pr.gutCap) continue;
+            if (f.e <= 0 || f.size > m.gape * 1.3 * kf || o.G + f.e > pr.gutCap) continue;
             let dx = f.x - s.bx; if (dx > this.W / 2) dx -= this.W; else if (dx < -this.W / 2) dx += this.W;
             if (Math.sqrt(dx * dx + (f.y - s.by) * (f.y - s.by)) < m.gape + f.size * 0.5) { if (lg) this.grainClass(f.c || String(f.size)).eaten += f.e; o.G += f.e; o.eaten += f.e; this.counts.eaten += f.e; f.e = 0; }
           }

@@ -1426,6 +1426,48 @@ test('gutRate: a gut digests so many times as fast and nothing else changes; it 
   for (let i = 0; i < 120; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save()));
 });
 
+test('slit: a mouth opens as wide as its tip and as high as the body is thick there; what it tears goes with that area, what it swallows whole must pass both; reach is not changed; a body as thick as wide eats as before; without the rule thickness changes nothing', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, C = A.organs.C;
+  assert.strictEqual(A.engine.DEFAULTS.slit, 0); assert.ok(A.rules.catalog.some(r => r.key === 'slit' && r.default === 0 && r.on === 1), 'offered by the pages, off unless chosen');
+  // one body of a given thickness (a share of its width), a grain at its mouth: what the mouth takes in one step
+  const body = depth => { const g = G.primordial(1); g.parts[0].depth = depth; return G.sanitize(g); };
+  const one = (depth, slit, size, more) => { const w = new A.engine.World(Object.assign({ seed: 2, founders: 0, cap: 0, nibble: 1, slit, grainRate: 0, bottomRate: 0, nutrientStart: 0, nutrientRegrow: 0, flow: 0, jitter: 0, sink: 0 }, more));
+    const o = w.spawn(body(depth), 80, 40, 1, null); o.passive = true; o.E = o.prof.Emax; w.step(); const s = o.b.segs[0]; w.addFood(s.bx, s.by, size, 40 * size ** 3, true, 1e9); const f = w.food[w.food.length - 1], e0 = o.eaten; w.step(); return { w, o, s, f, took: o.eaten - e0 }; };
+  const tear = q => C.bite * q.o.prof.gape * q.o.prof.gape * (0.4 + 1.2 * q.s.p.muscle) * q.w.grainEnergy * q.w.dt;
+  // 1. tearing pieces from a grain too large to swallow: without the rule the same whatever the thickness; with it, in proportion to thickness / width
+  for (const d of [0.25, 0.5, 1, 2]) { const off = one(d, 0, 1.2), on = one(d, 1, 1.2);
+    assert.ok(Math.abs(off.s.z1 / off.s.r1 - d) < 1e-12, 'thickness / width at the tip is the gene');
+    assert.ok(Math.abs(off.took - tear(off)) < 1e-12, 'as the world was: width x width, thickness ' + d + ': ' + off.took);
+    assert.ok(Math.abs(on.took - tear(on) * d) < 1e-12, 'with the rule: width x thickness, thickness ' + d + ': ' + on.took + ' against ' + tear(on) * d);
+    assert.strictEqual(on.o.prof.gape, off.o.prof.gape, 'the mouth is as wide as it was'); }
+  // 2. swallowing whole: a grain of 0.2 passes a mouth 0.29 wide (x 1.3); with the rule it does not pass a body half as thick as wide, and does pass one as thick as wide or thicker
+  { const off = one(0.5, 0, 0.2, { nibble: 0 }), on = one(0.5, 1, 0.2, { nibble: 0 }), round = one(1, 1, 0.2, { nibble: 0 }), tall = one(2, 1, 0.2, { nibble: 0 }), e = 40 * 0.2 ** 3;
+    assert.ok(off.o.prof.gape * 1.3 > 0.2 && off.o.prof.gape * 0.5 * 1.3 < 0.2 && off.o.prof.gutCap > e, 'the case is what it says');
+    assert.ok(Math.abs(off.took - e) < 1e-12 && off.f.e === 0, 'as the world was, swallowed whole'); assert.strictEqual(on.took, 0, 'with the rule it does not pass'); assert.ok(on.f.e > 0);
+    assert.ok(Math.abs(round.took - e) < 1e-12 && Math.abs(tall.took - e) < 1e-12, 'as thick as wide, or thicker: it passes');
+    const nib = one(0.5, 1, 0.2); assert.ok(nib.took > 0 && nib.took < e, 'and where mouths can tear pieces, the thin body tears a piece instead: ' + nib.took);
+    assert.ok(Math.abs(on.w.fitOf(on.o) - on.o.prof.gape * 0.5) < 1e-12 && Math.abs(tall.w.fitOf(tall.o) - tall.o.prof.gape) < 1e-12, 'what a body takes for swallowable follows the same measure'); }
+  // 3. reach in the plane is the same: a grain just inside the mouth's reach is eaten from, with the rule as without; just outside it, by neither
+  for (const slit of [0, 1]) for (const [k, eats] of [[0.95, true], [1.05, false]]) { const w = new A.engine.World({ seed: 2, founders: 0, cap: 0, nibble: 1, slit, grainRate: 0, bottomRate: 0, nutrientStart: 0, nutrientRegrow: 0, flow: 0, jitter: 0, sink: 0 });
+    const o = w.spawn(body(0.25), 80, 40, 1, null); o.passive = true; o.E = o.prof.Emax; w.step(); const s = o.b.segs[0], R = o.prof.gape + 0.6; w.addFood(s.bx - R * k, s.by, 1.2, 40 * 1.2 ** 3, true, 1e9); assert.strictEqual(Math.floor((s.bx - R * k) / w.cell), Math.floor(s.bx / w.cell), 'the grain is in the mouth\'s own cell of the grid (a mouth looks no further)'); const e0 = o.eaten; w.step();
+    assert.strictEqual(o.eaten > e0, eats, 'slit ' + slit + ', at ' + k + ' of the reach'); }
+  // 4. tissue torn from another body goes with the same area
+  { const dv = (depth, slit) => { const w = new A.engine.World({ seed: 2, founders: 0, cap: 0, contact: 1, slit, grainRate: 0, bottomRate: 0, nutrientStart: 0, nutrientRegrow: 0 }); const e = w.spawn(body(depth), 80, 40, 1, null), v = w.spawn(body(1), 81, 40, 1, null); e.G = 0;
+      w.bite(e, e.prof.mouths[0], e.b.segs[0], v, 0, w.dt); return 1 - v.hp[0]; };
+    assert.ok(dv(0.25, 0) > 0 && Math.abs(dv(0.25, 1) / dv(0.25, 0) - 0.25) < 1e-9, 'a quarter as thick, a quarter of the tissue'); assert.ok(Math.abs(dv(1, 1) - dv(1, 0)) < 1e-15); }
+  // 5. a world of bodies as thick as wide (no mutation): with the rule it is the world without it, step for step
+  { const run = slit => { const w = new A.engine.World({ seed: 12, mutation: 0, nibble: 1, contact: 1, slit }); w.seedWith(G.primordial(12)); for (let i = 0; i < 400; i++) w.step(); const d = w.save(); delete d.opt.slit; return JSON.stringify([d.bodies, d.food, d.nut, d.counts]); };
+    assert.strictEqual(run(1), run(0)); }
+  // 6. switched in a running world, both ways; saved and loaded, a world with the rule and bodies of every thickness goes on exactly as the world that was not
+  { const q = one(0.25, 0, 1.2); q.w.enable({ slit: 1 }); assert.strictEqual(q.w.slit, 1); const e0 = q.o.eaten; q.w.step(); assert.ok(Math.abs(q.o.eaten - e0 - tear(q) * 0.25) < 1e-12);
+    q.w.enable({ slit: 0 }); const e1 = q.o.eaten; q.w.step(); assert.ok(Math.abs(q.o.eaten - e1 - tear(q)) < 1e-12, 'and back');
+    const a = new A.engine.World({ seed: 12, slit: 1, nibble: 1, contact: 1 }); a.seedWith(G.primordial(12)); for (let i = 0; i < 900; i++) a.step();
+    assert.ok(a.bodies.some(o => o.g.parts.some(p => Math.abs(p.depth - 1) > 0.01)), 'thickness has begun to vary');
+    const b = A.engine.World.restore(JSON.parse(JSON.stringify(a.save()))); assert.strictEqual(b.slit, 1);
+    for (let i = 0; i < 120; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save())); }
+});
+
 test('advect: what is dissolved goes to and fro with the tide and is back after one tide; a body that does not swim stays in the same water; without the rule nothing of this', () => {
   for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
   const G = A.genome, empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0, nutrientStart: 1 }, o));
