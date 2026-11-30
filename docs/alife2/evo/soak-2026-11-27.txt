@@ -2187,3 +2187,39 @@ size assay, twice as thick (axis = deep), the usual-water world warmed 600 s und
   育ち切った子の割合 0.18 対 0.23 ｜ 育ち切るまでの秒 76 対 60 ｜ 成体の割合 0.35 対 0.44 ｜ 成体 1 匹・1000 秒あたりの卵 34.1 対 32.9 ｜ 死因の内訳（飢え・寿命・食われた）：0.80 対 0.70、0.03 対 0.05、0.17 対 0.26
   変えた側 ÷ そのまま（1 組）：体積 ×1.45（1.45） ｜ 維持費 ×1.13（1.13） ｜ 収入の合計 ×0.93（0.93） ｜ 体表 ×0.88（0.88） ｜ 口（粒） ×1.01（1.01） ｜ 口（他の身体） ×0.80（0.80） ｜ 速さ ×0.95（0.95） ｜ 出生 ×0.83（0.83） ｜ 死 ×0.91（0.91）
   増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：-1.33 ± 0.00（-1.33） ｜ 後半 6 割だけで：-2.14 ± 0.00（-2.14） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.49→0.35、0.51→0.33
+
+=== 2026-11-30 (night) the same thick-against-thin comparison in a lived-in small world (all-on rules with slit, 160 x 100, limit 400, 1500 s; then 40 + 40 put in, 300 s) (<scratch>/meet/thin-eater2.js) ===
+slit 1, seed 1 | the world before: t = 1500, bodies 400 (limit 400), adults 297, their thickness gene median 1.00, V 0.712, share of intake through mouths median 0.20, grains 10214
+the eater: body 19238, 3 segs, 3 mouths | 300 s after putting in 40 + 40 | bodies at the end 480
+thick | thickness gene 0.67, V 0.846, resting upkeep 0.1301/s, an egg costs 1.535 | per body-second: through mouths 0.0447, through skin 0.2275 (skin / resting upkeep 1.75, mouths / resting upkeep 0.34) | eggs laid per body per 100 s 0.642 | dead 18 of 40 | holding a grain 0.24 of the time
+thin  | thickness gene 0.17, V 0.212, resting upkeep 0.0625/s, an egg costs 0.684 | per body-second: through mouths 0.0190, through skin 0.1657 (skin / resting upkeep 2.65, mouths / resting upkeep 0.30) | eggs laid per body per 100 s 0.849 | dead 3 of 40 | holding a grain 0.36 of the time
+residents (adults at the start) | per body-second: through mouths 0.1158, through skin 0.2504 | eggs per body per 100 s 0.618 | dead 245 of 297
+slit 1, seed 2 | the world before: t = 1500, bodies 400 (limit 400), adults 311, their thickness gene median 1.00, V 0.581, share of intake through mouths median 0.15, grains 9869
+the eater: body 19238, 3 segs, 3 mouths | 300 s after putting in 40 + 40 | bodies at the end 480
+thick | thickness gene 0.67, V 0.846, resting upkeep 0.1301/s, an egg costs 1.535 | per body-second: through mouths 0.0442, through skin 0.2864 (skin / resting upkeep 2.20, mouths / resting upkeep 0.34) | eggs laid per body per 100 s 0.360 | dead 7 of 40 | holding a grain 0.21 of the time
+thin  | thickness gene 0.17, V 0.212, resting upkeep 0.0625/s, an egg costs 0.684 | per body-second: through mouths 0.0241, through skin 0.2582 (skin / resting upkeep 4.13, mouths / resting upkeep 0.39) | eggs laid per body per 100 s 0.481 | dead 6 of 40 | holding a grain 0.43 of the time
+residents (adults at the start) | per body-second: through mouths 0.1258, through skin 0.3146 | eggs per body per 100 s 0.495 | dead 249 of 311
+world budgets (<scratch>/evo4/budget.js):
+end-U-asis.json.gz t=6200 bodies 533 | lifetime intake of the living: through skin 0.82, grains 0.16, flesh 0.02 | resting upkeep of all bodies 30.3/s, biomass 57.6 | in the water now: dissolved 902 (mean per cell 0.188 of 1), in grains 13775 (16618 grains) | supply settings: nutrientRate undefined, grainRate 60, bottomRate 25, grainEnergy 40
+end-U-holdkeep.json.gz t=6200 bodies 993 | lifetime intake of the living: through skin 0.49, grains 0.46, flesh 0.05 | resting upkeep of all bodies 80.5/s, biomass 259.3 | in the water now: dissolved 952 (mean per cell 0.198 of 1), in grains 18850 (10723 grains) | supply settings: nutrientRate undefined, grainRate 60, bottomRate 25, grainEnergy 40
+end-U-hkg.json.gz t=6200 bodies 1037 | lifetime intake of the living: through skin 0.60, grains 0.35, flesh 0.04 | resting upkeep of all bodies 98.9/s, biomass 278.2 | in the water now: dissolved 968 (mean per cell 0.202 of 1), in grains 14975 (8683 grains) | supply settings: nutrientRate undefined, grainRate 60, bottomRate 25, grainEnergy 40
+world.json.gz t=2130 bodies 1096 | lifetime intake of the living: through skin 0.53, grains 0.44, flesh 0.02 | resting upkeep of all bodies 81.7/s, biomass 403.2 | in the water now: dissolved 1883 (mean per cell 0.392 of 1), in grains 18882 (9771 grains) | supply settings: nutrientRate undefined, grainRate 60, bottomRate 25, grainEnergy 40
+the fresh all-on worlds so far (<scratch>/dflt/p-1-1 with slit, p-0-1 without; on the physics of v2.0.85):
+{"slit":1,"seed":1,"t":300,"n":673,"adults":254,"V":0.393,"Vq90":0.42,"depth":1,"depthQ10":0.864,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":931}
+{"slit":1,"seed":1,"t":600,"n":1591,"adults":598,"V":0.393,"Vq90":0.72,"depth":1,"depthQ10":0.794,"depthQ90":1,"atFloor":0,"below05":0.01,"segs":1,"gape":0.29,"blocked":2481,"births":3882}
+{"slit":1,"seed":1,"t":900,"n":1552,"adults":633,"V":0.393,"Vq90":0.81,"depth":1,"depthQ10":0.694,"depthQ90":1,"atFloor":0,"below05":0.03,"segs":1,"gape":0.29,"blocked":724984,"births":7736}
+{"slit":1,"seed":1,"t":1200,"n":1600,"adults":626,"V":0.444,"Vq90":0.89,"depth":1,"depthQ10":0.527,"depthQ90":1,"atFloor":0,"below05":0.05,"segs":1,"gape":0.29,"blocked":923707,"births":11963}
+{"slit":1,"seed":1,"t":1500,"n":1251,"adults":471,"V":0.496,"Vq90":0.96,"depth":1,"depthQ10":0.445,"depthQ90":1,"atFloor":0.01,"below05":0.14,"segs":2,"gape":0.29,"blocked":950747,"births":16127}
+{"slit":1,"seed":1,"t":1800,"n":1408,"adults":454,"V":0.519,"Vq90":1.04,"depth":0.887,"depthQ10":0.386,"depthQ90":1,"atFloor":0.01,"below05":0.19,"segs":2,"gape":0.29,"blocked":950747,"births":20307}
+{"slit":1,"seed":1,"t":2100,"n":1493,"adults":567,"V":0.393,"Vq90":0.96,"depth":0.803,"depthQ10":0.288,"depthQ90":1.028,"atFloor":0.01,"below05":0.28,"segs":2,"gape":0.29,"blocked":950747,"births":25270}
+{"slit":1,"seed":1,"t":2400,"n":1600,"adults":639,"V":0.393,"Vq90":1,"depth":0.527,"depthQ10":0.171,"depthQ90":1,"atFloor":0.04,"below05":0.45,"segs":3,"gape":0.289,"blocked":997176,"births":30827}
+{"slit":1,"seed":1,"t":2700,"n":1338,"adults":525,"V":0.396,"Vq90":1.09,"depth":0.446,"depthQ10":0.139,"depthQ90":1,"atFloor":0.09,"below05":0.5,"segs":3,"gape":0.278,"blocked":1139254,"births":36563}
+{"slit":0,"seed":1,"t":300,"n":929,"adults":317,"V":0.393,"Vq90":0.63,"depth":1,"depthQ10":1,"depthQ90":1,"atFloor":0,"below05":0,"segs":1,"gape":0.29,"blocked":0,"births":1190}
+{"slit":0,"seed":1,"t":600,"n":1225,"adults":469,"V":0.393,"Vq90":0.66,"depth":1,"depthQ10":0.692,"depthQ90":1,"atFloor":0,"below05":0.02,"segs":1,"gape":0.29,"blocked":0,"births":3414}
+{"slit":0,"seed":1,"t":900,"n":1599,"adults":784,"V":0.406,"Vq90":0.77,"depth":1,"depthQ10":0.631,"depthQ90":1,"atFloor":0,"below05":0.02,"segs":1,"gape":0.29,"blocked":1331782,"births":6913}
+{"slit":0,"seed":1,"t":1200,"n":1531,"adults":599,"V":0.519,"Vq90":0.91,"depth":1,"depthQ10":0.631,"depthQ90":1.14,"atFloor":0,"below05":0.03,"segs":1,"gape":0.29,"blocked":2482782,"births":11173}
+{"slit":0,"seed":1,"t":1500,"n":1322,"adults":478,"V":0.451,"Vq90":0.9,"depth":1,"depthQ10":0.508,"depthQ90":1.14,"atFloor":0,"below05":0.09,"segs":3,"gape":0.283,"blocked":2482782,"births":15950}
+{"slit":0,"seed":1,"t":1800,"n":1459,"adults":554,"V":0.426,"Vq90":0.9,"depth":0.855,"depthQ10":0.39,"depthQ90":1.14,"atFloor":0.03,"below05":0.19,"segs":3,"gape":0.269,"blocked":2482782,"births":21432}
+{"slit":0,"seed":1,"t":2100,"n":1369,"adults":589,"V":0.399,"Vq90":0.84,"depth":0.631,"depthQ10":0.128,"depthQ90":1.141,"atFloor":0.05,"below05":0.31,"segs":3,"gape":0.275,"blocked":2482782,"births":27401}
+{"slit":0,"seed":1,"t":2400,"n":1404,"adults":521,"V":0.409,"Vq90":0.86,"depth":0.587,"depthQ10":0.12,"depthQ90":1.14,"atFloor":0.13,"below05":0.38,"segs":3,"gape":0.283,"blocked":2482782,"births":33585}
+{"slit":0,"seed":1,"t":2700,"n":1152,"adults":495,"V":0.4,"Vq90":0.86,"depth":0.392,"depthQ10":0.12,"depthQ90":1.031,"atFloor":0.23,"below05":0.57,"segs":4,"gape":0.275,"blocked":2482782,"births":39862}
