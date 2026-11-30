@@ -1368,6 +1368,39 @@ test('grainKeep: a grain lasts in proportion to its size; without the rule every
   for (let i = 0; i < 120; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save()));
 });
 
+test('holdGrain: a mouth keeps hold of the grain it tears pieces from; a grain on a floor holds the body in place; the hold ends with the grain, a shut mouth or the body; without the rule none of this; saved and loaded the same', () => {
+  for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
+  const G = A.genome, rule = A.rules.catalog.find(r => r.key === 'holdGrain');
+  assert.strictEqual(A.engine.DEFAULTS.holdGrain, 0); assert.ok(rule && rule.default === 0 && rule.requires.includes('nibble'), 'offered by the pages, off unless chosen'); assert.strictEqual(A.rules.normalize({ holdGrain: 1 }).nibble, 1);
+  // 1. a swimming body with a grain of 0.6 put at its mouth, in the tank's usual jostling, sinking and current
+  const start = (holdGrain, fixed, more) => { const w = new A.engine.World(Object.assign({ seed: 2, founders: 0, cap: 0, nibble: 1, holdGrain, grainRate: 0, bottomRate: 0, nutrientStart: 0, nutrientRegrow: 0 }, more));
+    const o = w.spawn(G.primordial(1), 80, 60, 1, null); o.E = o.prof.Emax; if (more && more.passive) o.passive = true; w.step(); const s = o.b.segs[0]; w.addFood(s.bx, s.by, 0.6, 40 * 0.6 ** 3, fixed, 1e9); return { w, o, s, f: w.food[w.food.length - 1], x0: o.cx, y0: o.cy }; };
+  const go = (q, secs) => { let held = 0, far = 0; for (let i = 0; i < 30 * secs; i++) { q.w.step(); if (q.o.hold === q.f) { held++; far = Math.max(far, Math.hypot(q.f.x - q.s.bx, q.f.y - q.s.by)); } } return { held, far, moved: Math.hypot(q.o.cx - q.x0, q.o.cy - q.y0) }; };
+  const reach = q => q.o.prof.gape + 0.3;
+  { const off = start(0, false), a = go(off, 10); assert.strictEqual(a.held, 0); assert.ok(off.o.hold == null && off.f.h == null && off.w.save().food.every(f => f.length === 6), 'without the rule nothing is held, and nothing of it is saved');
+    assert.ok(Math.hypot(off.f.x - off.s.bx, off.f.y - off.s.by) > reach(off), 'without the rule the grain is out of reach after 10 s'); assert.ok(off.o.eaten < 2, 'and little of it was eaten: ' + off.o.eaten);
+    const on = start(1, false), b = go(on, 10); assert.ok(b.held >= 298, 'held from the first bite: ' + b.held); assert.ok(b.far < reach(on) + 1e-9, 'and never out of reach: ' + b.far); assert.ok(on.o.eaten > off.o.eaten * 2, 'eaten ' + on.o.eaten + ' against ' + off.o.eaten);
+    assert.ok(b.moved > 1, 'body and drifting grain travel together: ' + b.moved);
+    go(on, 60); assert.ok(on.f.e === 0 && on.o.hold == null && on.w.food.indexOf(on.f) < 0, 'the grain is eaten up and the hold is over'); assert.ok(Math.abs(on.o.eaten - 40 * 0.6 ** 3) < 1e-9, 'all of it went into this gut: ' + on.o.eaten); }
+  // 2. a grain that lies on a floor does not move: the mouth that holds it stays with it, against the current too
+  { const off = start(0, true), a = go(off, 10), on = start(1, true), b = go(on, 10); assert.ok(a.moved > 1.5, 'without the rule the body is gone: ' + a.moved); assert.ok(b.held >= 298 && b.moved < 0.6, 'with it, it stays: ' + b.moved);
+    assert.ok(Math.abs(on.f.x - (on.s.bx + on.f.ox)) < 1e-9 && Math.abs(on.f.y - (on.s.by + on.f.oy)) < 1e-9, 'the mouth is where it took hold');
+    const p0 = start(0, true, { passive: 1 }), p1 = start(1, true, { passive: 1 }), c = go(p0, 10), d = go(p1, 10); assert.ok(c.moved > 1 && d.moved < 0.35 / 30 + 1e-9, 'a body that only drifts: carried ' + c.moved + ', held after the one step before it bit ' + d.moved); const x1 = p1.o.cx, y1 = p1.o.cy; go(p1, 5); assert.ok(Math.hypot(p1.o.cx - x1, p1.o.cy - y1) < 1e-9, 'and from then on not at all'); }
+  // 3. the shares of a drifting pair, in still water: a body that does not swim sinks with its grain, slower than the grain alone by the body's share
+  { const q = start(1, false, { passive: 1, flow: 0, jitter: 0 }); go(q, 1); assert.strictEqual(q.o.hold, q.f); q.o.G = q.o.prof.gutCap; // (a full gut for these steps: the grain keeps its size)
+    for (let i = 0; i < 5; i++) { q.o.G = q.o.prof.gutCap + 1; const y0 = q.f.y, c0 = q.o.cy, k = q.f.size / (q.f.size + Math.cbrt(6 * q.o.prof.V / Math.PI)); q.w.step(); assert.ok(Math.abs(q.f.y - y0 - k * q.w.sink * q.w.dt) < 1e-9 && Math.abs(q.o.cy - c0 - k * q.w.sink * q.w.dt) < 1e-9, 'step ' + i + ': ' + (q.f.y - y0) + ' for ' + k * q.w.sink * q.w.dt); }
+    const lone = start(0, false, { passive: 1, flow: 0, jitter: 0 }), y0 = lone.f.y; lone.w.step(); assert.ok(Math.abs(lone.f.y - y0 - lone.w.sink * lone.w.dt) < 1e-9, 'a grain alone sinks at the tank\'s rate'); }
+  // 4. what ends a hold: the mouth held shut, the body's death, the rule switched off. The grain is an ordinary grain again
+  { const q = start(1, false); go(q, 2); assert.strictEqual(q.o.hold, q.f); q.s.mo = 0; q.w.step(); assert.ok(q.o.hold == null && q.f.h == null, 'a shut mouth lets go'); q.s.mo = 1; }
+  { const q = start(1, false); go(q, 2); assert.strictEqual(q.f.h, q.o.id); q.o.E = -1e9; q.w.step(); q.w.step(); assert.ok(q.w.bodies.indexOf(q.o) < 0 && q.f.h == null && q.f.e > 0, 'a dead body lets go'); const y0 = q.f.y, x0 = q.f.x; q.w.step(); assert.ok(q.f.x !== x0 || q.f.y !== y0, 'and the grain drifts again'); }
+  { const q = start(1, false); go(q, 2); q.w.enable({ holdGrain: 0 }); assert.ok(q.o.hold == null && q.f.h == null && q.w.save().food.every(f => f.length === 6), 'switched off: nothing is held'); go(q, 1); assert.ok(q.o.hold == null);
+    const r = start(0, false); r.w.enable({ holdGrain: 1 }); const a = go(r, 2); assert.ok(a.held > 50, 'switched on in a running world: ' + a.held); }
+  // 5. a world with residents: saved and loaded while grains are held, it goes on exactly as the world that was not
+  { const a = new A.engine.World({ seed: 12, nibble: 1, holdGrain: 1 }); a.seedWith(G.primordial(12)); for (let i = 0; i < 1500; i++) a.step(); const d = JSON.parse(JSON.stringify(a.save())), n = d.food.filter(f => f.length === 10).length;
+    assert.ok(n > 0 && n === a.bodies.filter(o => o.hold).length, 'grains are held when it is saved: ' + n); const b = A.engine.World.restore(d); assert.strictEqual(b.holdGrain, 1); assert.strictEqual(b.bodies.filter(o => o.hold).length, n);
+    for (let i = 0; i < 300; i++) { a.step(); b.step(); } assert.strictEqual(JSON.stringify(b.save()), JSON.stringify(a.save())); }
+});
+
 test('advect: what is dissolved goes to and fro with the tide and is back after one tide; a body that does not swim stays in the same water; without the rule nothing of this', () => {
   for (const f of ['organs', 'rules', 'engine']) require('../alife2-' + f + '.js');
   const G = A.genome, empty = o => new A.engine.World(Object.assign({ seed: 4, founders: 0, cap: 0, grainRate: 0, nutrientRegrow: 0, nutrientDiffuse: 0, nutrientStart: 1 }, o));

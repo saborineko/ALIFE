@@ -1617,3 +1617,105 @@ user's own worlds: t = 51,710 s (generation 223, rules of that time): 94 bodies,
   育ち切った子の割合 0.27 対 0.24 ｜ 育ち切るまでの秒 138 対 120 ｜ 成体の割合 0.33 対 0.39 ｜ 成体 1 匹・1000 秒あたりの卵 19.9 対 20.7 ｜ 死因の内訳（飢え・寿命・食われた）：0.74 対 0.73、0.16 対 0.18、0.10 対 0.08
   変えた側 ÷ そのまま（2 組）：体積 ×1.44（1.40、1.47） ｜ 維持費 ×1.25（1.25、1.25） ｜ 収入の合計 ×1.19（1.18、1.19） ｜ 体表 ×1.22（1.25、1.19） ｜ 口（粒） ×1.13（1.07、1.18） ｜ 口（他の身体） ×1.25（1.20、1.30） ｜ 速さ ×1.09（1.13、1.05） ｜ 出生 ×0.82（0.82、0.82） ｜ 死 ×0.74（0.71、0.77）
   増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.93 ± 0.26（+1.19、+0.67） ｜ 後半 6 割だけで：+0.43 ± 0.72（+1.15、-0.29） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.49→0.66、0.51→0.60、0.50→0.58、0.50→0.55
+
+=== 2026-11-30 grains: what handling them (stay) and finding them (seek) is worth. tools/alife2-oracle.js, 500 s, 2 splits x 2 sides. U = <scratch>/abl/plain-evolved.json.gz, A = <scratch>/chain/A3-3.json.gz ===
+世界 A3-3、500 秒、4 本 ｜ 「seek：近くの粒へ向かい、口が届いたら泳がない」 対 「stay：口の届くところに粒があるあいだ、泳がない」
+  いた場所の水（上限に対して）：0.117 対 0.115 ｜ 収入／個体・秒：0.101 対 0.103 ｜ 自力で動いた速さ：0.039 対 0.036 ｜ 向きの合い方（1 = 狙いどおり）：0.940 対 0.000 ｜ 終わりの個体数 514
+  A ÷ B（2 組、% の差 ± 標準誤差）：いた場所の水 +1.5 ± 1.6（+3.1、-0.2） ｜ 収入 -1.3 ± 5.4（+4.1、-6.7） ｜ 出生 +10.7 ± 1.2（+9.5、+12.0） ｜ 死 +3.0 ± 2.2（+0.8、+5.2）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。A − B）：+0.55 ± 0.09（+0.64、+0.45） ｜ A の側の割合（始め → 終わり、本ごと）：0.49→0.63、0.51→0.54、0.50→0.54、0.50→0.58
+世界 A3-3、500 秒、4 本 ｜ 「stay：口の届くところに粒があるあいだ、泳がない」 対 「none：何もしない」
+  いた場所の水（上限に対して）：0.117 対 0.119 ｜ 収入／個体・秒：0.100 対 0.095 ｜ 自力で動いた速さ：0.035 対 0.035 ｜ 向きの合い方（1 = 狙いどおり）：0.000 対 0.000 ｜ 終わりの個体数 530
+  A ÷ B（2 組、% の差 ± 標準誤差）：いた場所の水 -2.1 ± 2.7（+0.6、-4.8） ｜ 収入 +5.8 ± 10.8（-5.0、+16.6） ｜ 出生 +4.5 ± 6.0（-1.4、+10.5） ｜ 死 +1.1 ± 2.3（-1.3、+3.4）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。A − B）：+0.25 ± 0.26（-0.01、+0.51） ｜ A の側の割合（始め → 終わり、本ごと）：0.49→0.48、0.51→0.52、0.50→0.50、0.50→0.62
+世界 plain-evolved、500 秒、4 本 ｜ 「seek：近くの粒へ向かい、口が届いたら泳がない」 対 「stay：口の届くところに粒があるあいだ、泳がない」
+  いた場所の水（上限に対して）：0.217 対 0.220 ｜ 収入／個体・秒：0.101 対 0.089 ｜ 自力で動いた速さ：0.120 対 0.125 ｜ 向きの合い方（1 = 狙いどおり）：0.856 対 0.000 ｜ 終わりの個体数 601
+  A ÷ B（2 組、% の差 ± 標準誤差）：いた場所の水 -1.5 ± 2.4（+0.8、-3.9） ｜ 収入 +12.7 ± 0.3（+12.4、+13.0） ｜ 出生 +17.9 ± 4.4（+22.3、+13.5） ｜ 死 +20.9 ± 1.3（+19.6、+22.1）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。A − B）：-0.21 ± 0.49（+0.28、-0.70） ｜ A の側の割合（始め → 終わり、本ごと）：0.49→0.64、0.51→0.43、0.50→0.27、0.50→0.57
+世界 plain-evolved、500 秒、4 本 ｜ 「stay：口の届くところに粒があるあいだ、泳がない」 対 「none：何もしない」
+  いた場所の水（上限に対して）：0.222 対 0.225 ｜ 収入／個体・秒：0.093 対 0.095 ｜ 自力で動いた速さ：0.121 対 0.129 ｜ 向きの合い方（1 = 狙いどおり）：0.000 対 0.000 ｜ 終わりの個体数 552
+  A ÷ B（2 組、% の差 ± 標準誤差）：いた場所の水 -1.6 ± 1.4（-0.2、-3.0） ｜ 収入 -3.1 ± 1.5（-4.6、-1.5） ｜ 出生 +1.0 ± 1.2（+2.3、-0.2） ｜ 死 +3.2 ± 0.7（+3.9、+2.6）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。A − B）：-0.19 ± 0.02（-0.17、-0.21） ｜ A の側の割合（始め → 終わり、本ごと）：0.49→0.53、0.51→0.42、0.50→0.50、0.50→0.44
+predictions F1-F5 (fixed before): all five missed. F1 stay-none U > +0.5 (0.45): -0.19. F2 seek-stay U > +1.0 (0.60): -0.21. F3 seek-stay A > +1.0 (0.50): +0.55. F4 stay-none A > +0.5 (0.40): +0.25. F5 seek-stay U > +1.25 (0.50): -0.21.
+
+=== 2026-11-30 size assay under grains that last by their size. tools/alife2-size-assay.js, x4, 500 s, each world warmed 600 s under its setting first (U-base, U-keep = keep=1, U-keepnib = keep=1,nibble=0) ===
+世界 U-base、500 秒、4 本 ｜ 体積 4 倍（長さ 1.59 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.418 対 0.196 ｜ 維持費 0.1030 対 0.0612 ｜ 収入 体表 0.1145 対 0.0785、口（粒） 0.0533 対 0.0271、口（他の身体） 0.0065 対 0.0035 ｜ 速さ 0.132 対 0.131 ｜ いた場所の水 0.180 対 0.217
+  育ち切った子の割合 0.25 対 0.26 ｜ 育ち切るまでの秒 128 対 93 ｜ 成体の割合 0.28 対 0.45 ｜ 成体 1 匹・1000 秒あたりの卵 23.7 対 21.4 ｜ 死因の内訳（飢え・寿命・食われた）：0.74 対 0.70、0.07 対 0.15、0.19 対 0.15
+  変えた側 ÷ そのまま（2 組）：体積 ×2.13（2.05、2.21） ｜ 維持費 ×1.68（1.65、1.72） ｜ 収入の合計 ×1.60（1.57、1.63） ｜ 体表 ×1.46（1.41、1.51） ｜ 口（粒） ×1.97（2.00、1.94） ｜ 口（他の身体） ×1.88（1.98、1.78） ｜ 速さ ×1.01（0.97、1.06） ｜ 出生 ×0.74（0.74、0.73） ｜ 死 ×0.72（0.69、0.75）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.29 ± 0.41（+0.70、-0.12） ｜ 後半 6 割だけで：-0.04 ± 0.27（+0.23、-0.31） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.50→0.54、0.50→0.60、0.50→0.47、0.50→0.50
+世界 U-keep（keep=1）、500 秒、4 本 ｜ 体積 4 倍（長さ 1.59 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.498 対 0.182 ｜ 維持費 0.1128 対 0.0598 ｜ 収入 体表 0.1158 対 0.0737、口（粒） 0.0763 対 0.0245、口（他の身体） 0.0101 対 0.0042 ｜ 速さ 0.135 対 0.118 ｜ いた場所の水 0.175 対 0.198
+  育ち切った子の割合 0.19 対 0.22 ｜ 育ち切るまでの秒 124 対 111 ｜ 成体の割合 0.29 対 0.43 ｜ 成体 1 匹・1000 秒あたりの卵 25.3 対 21.9 ｜ 死因の内訳（飢え・寿命・食われた）：0.73 対 0.68、0.05 対 0.15、0.22 対 0.16
+  変えた側 ÷ そのまま（2 組）：体積 ×2.74（2.63、2.86） ｜ 維持費 ×1.88（1.84、1.93） ｜ 収入の合計 ×1.97（1.87、2.08） ｜ 体表 ×1.57（1.55、1.59） ｜ 口（粒） ×3.19（2.94、3.44） ｜ 口（他の身体） ×2.42（2.17、2.68） ｜ 速さ ×1.14（1.08、1.21） ｜ 出生 ×0.82（0.77、0.87） ｜ 死 ×0.81（0.78、0.84）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.29 ± 0.19（+0.10、+0.48） ｜ 後半 6 割だけで：-0.42 ± 0.26（-0.68、-0.16） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.48→0.52、0.52→0.46、0.50→0.60、0.50→0.49
+世界 U-keepnib（keep=1,nibble=0）、500 秒、4 本 ｜ 体積 4 倍（長さ 1.59 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.296 対 0.121 ｜ 維持費 0.0897 対 0.0507 ｜ 収入 体表 0.1060 対 0.0680、口（粒） 0.0114 対 0.0034、口（他の身体） 0.0006 対 0.0003 ｜ 速さ 0.090 対 0.084 ｜ いた場所の水 0.168 対 0.205
+  育ち切った子の割合 0.34 対 0.31 ｜ 育ち切るまでの秒 172 対 112 ｜ 成体の割合 0.28 対 0.43 ｜ 成体 1 匹・1000 秒あたりの卵 13.9 対 17.0 ｜ 死因の内訳（飢え・寿命・食われた）：0.74 対 0.67、0.19 対 0.28、0.07 対 0.05
+  変えた側 ÷ そのまま（2 組）：体積 ×2.45（2.34、2.56） ｜ 維持費 ×1.77（1.76、1.79） ｜ 収入の合計 ×1.64（1.58、1.70） ｜ 体表 ×1.56（1.54、1.57） ｜ 口（粒） ×3.65（2.29、5.02） ｜ 口（他の身体） ×1.83（1.79、1.86） ｜ 速さ ×1.08（1.02、1.14） ｜ 出生 ×0.57（0.55、0.59） ｜ 死 ×0.62（0.62、0.61）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：-0.23 ± 0.20（-0.43、-0.03） ｜ 後半 6 割だけで：-1.11 ± 0.11（-1.22、-1.00） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.50→0.32、0.50→0.57、0.51→0.53、0.49→0.44
+predictions: Q1 MISS, Q3 MISS, Q4 MISS (the other way), Q5 MISS (0.248 -> 0.239); Q2 and Q6 wait for the x2 runs.
+
+=== 2026-11-30 what limits eating grains (scratch script meet.js: <seconds> <world> <settings> <warm seconds>) ===
+--- usual-water evolved world as saved, 60 s
+world 480 x 160, cell 4, bodies 585, grains 15457, grainLife 90, bottomLife 150, nibble 1, grainEnergy 40
+grains now by size: {"0.3":{"n":3423,"e":3531,"perArea":0.045},"0.6":{"n":573,"e":4490,"perArea":0.007},"0.15":{"n":11425,"e":1520,"perArea":0.149},"1.2":{"n":31,"e":2118},"2.0":{"n":5,"e":1600}}
+bodies: V median 0.116 | extent median 1.462 (q90 2.996) | with a mouth 1 | gape median 0.194 q90 0.298 | gut holds median 0.372 e, q90 1.507 | digest x eta median 0.046 e/s | notices grains within median 1.736 q90 2.241
+  a grain holds: 0.15 -> 0.135, 0.3 -> 1.08, 0.6 -> 8.64 | share of mouthed bodies whose empty gut holds a whole grain of 0.15: 0.8, 0.3: 0.185, 0.6: 0 | whose gape takes 0.15: 0.851, 0.3: 0.301, 0.6: 0.024
+over 60 s: a mouth has some grain within reach 0.059 of the time; one it can swallow whole 0.002 | a mouthed body has a grain at some mouth 0.09 of the time | gut 80% full 0.105, empty 0.746
+  own speed through the water (units/s): median 0.137, q90 0.276 | nearest grain to a mouth (within 3): median 0.938, q10 0.297 | grain energy taken per mouthed body per second 0.0268
+--- U-base (240 s under the setting, then 60 s measured)
+after 240 s under -: bodies 611, held grains 0, holders 0
+world 480 x 160, cell 4, bodies 611, grains 16267, grainLife 90, bottomLife 150, nibble 1, grainEnergy 40
+grains now by size: {"0.3":{"n":3384,"e":3506,"perArea":0.044,"lowTenth":0.071},"0.6":{"n":614,"e":4860,"perArea":0.008,"lowTenth":0.046},"0.15":{"n":12230,"e":1630,"perArea":0.159,"lowTenth":0.063},"1.2":{"n":35,"e":2364,"perArea":0,"lowTenth":0.029},"2.0":{"n":3,"e":960,"perArea":0,"lowTenth":0}}
+bodies: V median 0.12 | extent median 1.602 (q90 3.159) | with a mouth 1 | gape median 0.203 q90 0.325 | gut holds median 0.365 e, q90 1.507 | digest x eta median 0.046 e/s | notices grains within median 1.763 q90 2.25
+  a grain holds: 0.15 -> 0.135, 0.3 -> 1.08, 0.6 -> 8.64 | share of mouthed bodies whose empty gut holds a whole grain of 0.15: 0.797, 0.3: 0.154, 0.6: 0.002 | whose gape takes 0.15: 0.853, 0.3: 0.298, 0.6: 0.047
+over 60 s: a mouth has some grain within reach 0.046 of the time; one it can swallow whole 0.001 | a mouthed body has a grain at some mouth 0.069 of the time | gut 80% full 0.085, empty 0.763
+  own speed through the water (units/s): median 0.122, q90 0.266 | nearest grain to a mouth (within 3): median 1.012, q10 0.34 | grain energy taken per mouthed body per second 0.0259
+--- U-hold (240 s under the setting, then 60 s measured)
+after 240 s under holdGrain=1: bodies 649, held grains 145, holders 145
+world 480 x 160, cell 4, bodies 649, grains 16812, grainLife 90, bottomLife 150, nibble 1, grainEnergy 40
+grains now by size: {"0.3":{"n":3404,"e":3530,"perArea":0.044,"lowTenth":0.051},"0.6":{"n":648,"e":5126,"perArea":0.008,"lowTenth":0.045},"0.15":{"n":12719,"e":1707,"perArea":0.166,"lowTenth":0.04},"1.2":{"n":35,"e":2407,"perArea":0,"lowTenth":0},"2.0":{"n":3,"e":960,"perArea":0,"lowTenth":0}}
+bodies: V median 0.123 | extent median 1.911 (q90 3.412) | with a mouth 1 | gape median 0.195 q90 0.295 | gut holds median 0.372 e, q90 1.549 | digest x eta median 0.046 e/s | notices grains within median 1.764 q90 2.33
+  a grain holds: 0.15 -> 0.135, 0.3 -> 1.08, 0.6 -> 8.64 | share of mouthed bodies whose empty gut holds a whole grain of 0.15: 0.772, 0.3: 0.176, 0.6: 0 | whose gape takes 0.15: 0.847, 0.3: 0.274, 0.6: 0.031
+over 60 s: a mouth has some grain within reach 0.119 of the time; one it can swallow whole 0.002 | a mouthed body has a grain at some mouth 0.186 of the time | gut 80% full 0.207, empty 0.701
+  own speed through the water (units/s): median 0.101, q90 0.252 | nearest grain to a mouth (within 3): median 0.997, q10 0.205 | grain energy taken per mouthed body per second 0.0306
+--- U-holdkeep (240 s under the setting, then 60 s measured)
+after 240 s under holdGrain=1,grainKeep=1: bodies 781, held grains 251, holders 251
+world 480 x 160, cell 4, bodies 781, grains 10628, grainLife 90, bottomLife 150, nibble 1, grainEnergy 40
+grains now by size: {"0.6":{"n":963,"e":7776,"perArea":0.013,"lowTenth":0.029},"1.2":{"n":99,"e":6473,"perArea":0.001,"lowTenth":0},"2.0":{"n":9,"e":2880,"perArea":0,"lowTenth":0},"0.3":{"n":3301,"e":3427,"perArea":0.043,"lowTenth":0.066},"0.15":{"n":6256,"e":840,"perArea":0.081,"lowTenth":0.038}}
+bodies: V median 0.119 | extent median 1.644 (q90 3.099) | with a mouth 1 | gape median 0.197 q90 0.352 | gut holds median 0.364 e, q90 1.791 | digest x eta median 0.045 e/s | notices grains within median 1.727 q90 2.262
+  a grain holds: 0.15 -> 0.135, 0.3 -> 1.08, 0.6 -> 8.64 | share of mouthed bodies whose empty gut holds a whole grain of 0.15: 0.773, 0.3: 0.195, 0.6: 0 | whose gape takes 0.15: 0.867, 0.3: 0.31, 0.6: 0.063
+over 60 s: a mouth has some grain within reach 0.143 of the time; one it can swallow whole 0.002 | a mouthed body has a grain at some mouth 0.24 of the time | gut 80% full 0.267, empty 0.625
+  own speed through the water (units/s): median 0.094, q90 0.24 | nearest grain to a mouth (within 3): median 0.908, q10 0.249 | grain energy taken per mouthed body per second 0.0510
+
+=== 2026-11-30 holdGrain on one artificial body (scratch script try-hold.js; a swimming body, a 0.6 grain put at its mouth, 40 s, the tank's usual jostling, sinking and current) ===
+{"holdGrain":0,"fixed":false,"eaten":1.054,"left":7.586,"far":2.22,"heldShare":0,"moved":[9,4.29],"grainY":63.35,"gape":0.29,"V":0.393,"gutCap":1.178,"dead":"starved"}
+{"holdGrain":1,"fixed":false,"eaten":8.64,"left":0,"far":0.213,"heldShare":0.952,"moved":[7.92,6.54],"grainY":66.28,"gape":0.29,"V":0.393,"gutCap":1.178,"dead":0}
+{"holdGrain":0,"fixed":true,"eaten":0.404,"left":8.236,"far":9.33,"heldShare":0,"moved":[8.57,3.69],"grainY":59.88,"gape":0.29,"V":0.393,"gutCap":1.178,"dead":"starved"}
+{"holdGrain":1,"fixed":true,"eaten":8.64,"left":0,"far":0.464,"heldShare":0.952,"moved":[0.34,0.32],"grainY":59.88,"gape":0.29,"V":0.393,"gutCap":1.178,"dead":0}
+predictions K1-K4 (rule alone): all four missed (2.7x for 3x; 1.18x for 1.5x; 0.70 for under 0.5; +6 % for +10 %).
+
+=== 2026-11-30 size assay under grains that last by their size, x2 (same worlds as x4 above) ===
+世界 U-base、500 秒、4 本 ｜ 体積 2 倍（長さ 1.26 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.258 対 0.203 ｜ 維持費 0.0751 対 0.0613 ｜ 収入 体表 0.0912 対 0.0771、口（粒） 0.0365 対 0.0337、口（他の身体） 0.0045 対 0.0056 ｜ 速さ 0.124 対 0.122 ｜ いた場所の水 0.193 対 0.224
+  育ち切った子の割合 0.29 対 0.23 ｜ 育ち切るまでの秒 112 対 97 ｜ 成体の割合 0.36 対 0.44 ｜ 成体 1 匹・1000 秒あたりの卵 22.5 対 22.3 ｜ 死因の内訳（飢え・寿命・食われた）：0.68 対 0.66、0.12 対 0.16、0.20 対 0.19
+  変えた側 ÷ そのまま（2 組）：体積 ×1.28（1.20、1.35） ｜ 維持費 ×1.23（1.19、1.27） ｜ 収入の合計 ×1.14（1.08、1.20） ｜ 体表 ×1.19（1.14、1.24） ｜ 口（粒） ×1.09（1.02、1.15） ｜ 口（他の身体） ×0.80（0.70、0.90） ｜ 速さ ×1.02（1.04、1.00） ｜ 出生 ×0.84（0.88、0.81） ｜ 死 ×0.75（0.75、0.74）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+1.16 ± 0.30（+1.45、+0.86） ｜ 後半 6 割だけで：+0.73 ± 0.11（+0.84、+0.62） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.50→0.77、0.50→0.55、0.50→0.64、0.50→0.55
+世界 U-keep（keep=1）、500 秒、4 本 ｜ 体積 2 倍（長さ 1.26 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.316 対 0.187 ｜ 維持費 0.0830 対 0.0601 ｜ 収入 体表 0.0868 対 0.0685、口（粒） 0.0592 対 0.0324、口（他の身体） 0.0068 対 0.0043 ｜ 速さ 0.133 対 0.121 ｜ いた場所の水 0.169 対 0.184
+  育ち切った子の割合 0.25 対 0.22 ｜ 育ち切るまでの秒 128 対 110 ｜ 成体の割合 0.34 対 0.42 ｜ 成体 1 匹・1000 秒あたりの卵 23.8 対 22.5 ｜ 死因の内訳（飢え・寿命・食われた）：0.70 対 0.68、0.10 対 0.15、0.19 対 0.17
+  変えた側 ÷ そのまま（2 組）：体積 ×1.70（1.57、1.82） ｜ 維持費 ×1.38（1.33、1.44） ｜ 収入の合計 ×1.46（1.37、1.54） ｜ 体表 ×1.27（1.23、1.30） ｜ 口（粒） ×1.87（1.63、2.10） ｜ 口（他の身体） ×1.63（1.40、1.86） ｜ 速さ ×1.10（1.05、1.15） ｜ 出生 ×0.88（0.89、0.88） ｜ 死 ×0.78（0.78、0.78）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+1.17 ± 0.00（+1.16、+1.17） ｜ 後半 6 割だけで：+0.44 ± 0.06（+0.51、+0.38） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.48→0.67、0.52→0.59、0.50→0.61、0.50→0.65
+世界 U-keepnib（keep=1,nibble=0）、500 秒、4 本 ｜ 体積 2 倍（長さ 1.26 倍）の側 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.174 対 0.123 ｜ 維持費 0.0643 対 0.0514 ｜ 収入 体表 0.0809 対 0.0683、口（粒） 0.0053 対 0.0037、口（他の身体） 0.0003 対 0.0003 ｜ 速さ 0.084 対 0.084 ｜ いた場所の水 0.178 対 0.202
+  育ち切った子の割合 0.42 対 0.30 ｜ 育ち切るまでの秒 135 対 116 ｜ 成体の割合 0.37 対 0.44 ｜ 成体 1 匹・1000 秒あたりの卵 14.5 対 15.6 ｜ 死因の内訳（飢え・寿命・食われた）：0.65 対 0.66、0.29 対 0.30、0.06 対 0.04
+  変えた側 ÷ そのまま（2 組）：体積 ×1.42（1.42、1.41） ｜ 維持費 ×1.25（1.25、1.25） ｜ 収入の合計 ×1.20（1.19、1.21） ｜ 体表 ×1.18（1.18、1.19） ｜ 口（粒） ×1.45（1.32、1.57） ｜ 口（他の身体） ×1.11（0.98、1.24） ｜ 速さ ×1.00（1.01、0.99） ｜ 出生 ×0.80（0.79、0.80） ｜ 死 ×0.63（0.65、0.62）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+1.55 ± 0.16（+1.40、+1.71） ｜ 後半 6 割だけで：+0.70 ± 0.37（+0.32、+1.07） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.50→0.65、0.50→0.65、0.51→0.68、0.49→0.70
+predictions: Q2 MISS (+0.01), Q6 HIT by the letter (x2 under keep +1.17, under keep + nibble off +1.55) but x2 as it is is +1.16 too.
+
+=== 2026-11-30 body-plan numbers of adults in saved worlds (scratch script genes.js) ===
+first body       n=1 | V 0.393 | area 1.571 | area/V 4 | segments 1 | per segment: len 0.5, r0 0.5, r1 0.5, depth/width 1 | total length 0.5 | gut share 0.5 | gape 0.29 | genes of the root part: len 0.5, r0 0.5, r1 0.5, depth 1 | share with r1 of the root at its lowest value: 0.00, r0: 0.00, depth: 0.00
+plain-evolved t=3200 n=220 | V 0.264 | area 3.158 | area/V 12.639 | segments 1 | per segment: len 1.02, r0 0.115, r1 0.35, depth/width 0.995 | total length 3.015 | gut share 0.537 | gape 0.238 | genes of the root part: len 2.934, r0 0.115, r1 0.389, depth 0.465 | share with r1 of the root at its lowest value: 0.01, r0: 0.10, depth: 0.05
+still-evolved t=3200 n=128 | V 0.279 | area 2.02 | area/V 6.531 | segments 1 | per segment: len 0.666, r0 0.115, r1 0.5, depth/width 1 | total length 0.952 | gut share 0.665 | gape 0.29 | genes of the root part: len 0.952, r0 0.206, r1 0.5, depth 1 | share with r1 of the root at its lowest value: 0.02, r0: 0.19, depth: 0.00
+A3-3 t=10000     n=245 | V 0.133 | area 4.595 | area/V 37.261 | segments 4 | per segment: len 1.792, r0 0.2, r1 0.205, depth/width 0.12 | total length 7.178 | gut share 0.543 | gape 0.23 | genes of the root part: len 2.373, r0 0.187, r1 0.394, depth 0.12 | share with r1 of the root at its lowest value: 0.02, r0: 0.14, depth: 0.79
+user-t51710 t=51710 n=52 | V 0.453 | area 8.442 | area/V 20.783 | segments 4 | per segment: len 1.14, r0 0.341, r1 0.33, depth/width 0.12 | total length 5.946 | gut share 0.62 | gape 0.391 | genes of the root part: len 2.086, r0 0.556, r1 2.072, depth 0.12 | share with r1 of the root at its lowest value: 0.00, r0: 0.00, depth: 1.00

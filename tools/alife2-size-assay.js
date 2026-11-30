@@ -11,6 +11,9 @@
 //        settings: rules to switch on (vents=1, advect=1, ...) and numbers of the world (flow, ventArea, ventRadius, ventLean, ventLife, nutrientDiffuse, nutrientRegrow, grainRate)
 //        what-ifs of this tool (in this process only; the world's files are not changed):
 //          keep=1    a grain lasts in proportion to its size (the world's lifetime at size 0.3; a grain of 1.2 lasts four times as long, one of 0.15 half as long)
+//          axis=deep|len|wide  only one direction is changed, to the same volume: deep = thickness out of the plane (what is seen from above stays the same),
+//                    len = length, wide = width (and with it thickness). Without it every length is changed alike (cube root of the factor)
+//          kleiber=<p>  what-if: upkeep that goes with volume (tissue, not skin, not the fixed part) is multiplied by (volume of the grown body / 0.39) ^ -p
 //          warm=<s>  the world is first run that many seconds under the settings, before anybody is marked (so that what the settings change has had time to build up)
 //          save=<file.json.gz>  with warm: write the warmed world there and stop (to start several runs from the same warmed world; give them the same settings again)
 //        node tools/alife2-size-assay.js report <lines.txt>
@@ -37,16 +40,17 @@ if (process.argv[2] === 'report') {
 const [secs, file, fArg, , kArg, sideArg, setArg] = process.argv.slice(2), T = Number(secs), factor = Number(fArg), k = Number(kArg), G = A.genome, C = A.organs.C, side = sideArg === 'other' ? 2 : 1, len = Math.cbrt(factor);
 if (!(factor > 0)) { console.error('factor: how many times the volume (2, 0.5, ...)'); process.exit(1); }
 const w = A.engine.World.restore(JSON.parse(file.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(file)) : fs.readFileSync(file)));
-let keep = 0, warm = 0, saveTo = '';
+let keep = 0, warm = 0, saveTo = '', axis = '', kleiber = 0;
 if (setArg) { const on = {}, NUM = ['flow', 'ventArea', 'ventRadius', 'ventLean', 'ventLife', 'nutrientDiffuse', 'nutrientRegrow', 'grainRate'];
-  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'keep') keep = Number(v); else if (key === 'warm') warm = Number(v); else if (key === 'save') saveTo = v; else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
+  for (const kv of setArg.split(',')) { const [key, v] = kv.split('='); if (key === 'keep') keep = Number(v); else if (key === 'axis') axis = v; else if (key === 'kleiber') kleiber = Number(v); else if (key === 'warm') warm = Number(v); else if (key === 'save') saveTo = v; else if (NUM.includes(key)) w[key] = Number(v); else on[key] = Number(v); }
   w.enable(on); if (w.vents && w.ventInit && setArg.includes('vent') && !('vents' in on)) w.ventInit(); }
+if (kleiber) { const prof0 = A.organs.profile, K = A.organs.C; A.organs.profile = function () { const o = prof0.apply(this, arguments), rest = K.fixed + o.area * K.surface + o.cilia * K.ciliaUpkeep; o.basal = rest + (o.basal - rest) * Math.pow(Math.max(o.V, 0.05) / 0.39, -kleiber); return o; }; for (const o of w.bodies) { const st = o.prof.V / Math.max(1e-9, o.full.V); o.prof.basal = (r => r + (o.prof.basal - r) * Math.pow(Math.max(o.prof.V, 0.05) / 0.39, -kleiber))(K.fixed + o.prof.area * K.surface + o.prof.cilia * K.ciliaUpkeep); } }
 if (keep) { const add0 = w.addFood.bind(w); w.addFood = (x, y, size, e, fixed, life) => add0(x, y, size, e, fixed, life * size / 0.3); }
 if (warm > 0) { w.rand = G.rng(6000 + k); for (let i = 0; i < 30 * warm && w.bodies.length; i++) w.step(); if (saveTo) { fs.writeFileSync(saveTo, zlib.gzipSync(JSON.stringify(w.save()))); console.log(JSON.stringify({ warmed: warm, t: Math.round(w.t), bodies: w.bodies.length, grains: w.food.length, grainEnergy: Math.round(w.food.reduce((a, f) => a + (f.e || 0), 0)), set: setArg })); process.exit(0); } }
 w.rand = G.rng(7000 + k); const mr = G.rng(9100 + k);
 // the factor lives beside the genome, not in it: a genome made from a scaled mother's genome is scaled, whatever it was mixed with
 const F = new WeakMap(), dev0 = A.development.develop;
-A.development.develop = (g, opt) => { const s = F.get(g); if (!s) return dev0(g, opt); return dev0(Object.assign({}, g, { parts: g.parts.map(p => Object.assign({}, p, { len: p.len * s, r0: p.r0 * s, r1: p.r1 * s })) }), opt); };
+A.development.develop = (g, opt) => { const s = F.get(g); if (!s) return dev0(g, opt); const [sl, sr, sd] = axis === 'deep' ? [1, 1, factor] : axis === 'len' ? [factor, 1, 1] : axis === 'wide' ? [1, Math.sqrt(factor), 1] : [s, s, 1]; return dev0(Object.assign({}, g, { parts: g.parts.map(p => Object.assign({}, p, { len: p.len * sl, r0: p.r0 * sr, r1: p.r1 * sr, depth: p.depth * sd })) }), opt); };
 for (const name of ['mutate', 'copy', 'recombine']) { const f0 = G[name]; G[name] = function (g) { const out = f0.apply(this, arguments), s = F.get(g); if (s && out && typeof out === 'object') F.set(out, s); return out; }; }
 let given = 0;
 for (const o of w.bodies) { o.tag = mr() < 0.5 ? 1 : 2; if (o.tag !== side) continue; given++;

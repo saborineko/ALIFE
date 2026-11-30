@@ -171,6 +171,15 @@
                                           //     the same time whatever its size (90 s, a fifth of a body's life): 87 % of the grains' energy ended uneaten, and a large
                                           //     grain was gone before a body could find it or stay at it. What is left of a grain when its time is up leaves the world as
                                           //     before. Grains that were already there keep the time they had.
+    holdGrain: 0,                         // 1 (needs nibble) = a mouth keeps hold of the grain it is tearing pieces from. As the world was, a mouth could not hold anything:
+                                          //     the grain it had just bitten went on being jostled and sinking by itself, was out of reach within a second or two, and the
+                                          //     gut was empty again long before the mouth met another (measured: a mouth had a grain within reach 6 % of the time, and the
+                                          //     gut was full exactly then). A held grain stops being jostled and is no longer moved by the water by itself: grain and body
+                                          //     move as one thing. A grain lying on a floor does not move, so the body that holds it is held in place there, against the
+                                          //     current too. A drifting grain and its body share their movement by their widths (the grain's size against the width of a
+                                          //     ball of the body's volume): the body's own swimming carries both, slower by the grain's share, and the grain's sinking
+                                          //     takes both down, slower by the body's share. One grain per body; the hold ends when the grain is eaten or its time is up,
+                                          //     when the mouth is held shut or is torn away, or when the body dies. Other mouths can still eat from a held grain.
     advect: 0,                            // 1 = what is dissolved in the water (food, and the two substances bodies leak) is carried sideways with the tide, as bodies and
                                           //     grains are. 0 = the earlier rule: the tide moves bodies and grains, and what is dissolved stays where it is in the world's
                                           //     grid, so a drifting body is swept to and fro over the dissolved food (10 units each way every 90 s in the open sea): it cannot
@@ -450,6 +459,7 @@
       if (o.contact != null && !!o.contact !== !!this.contact) { this.contact = o.contact ? 1 : 0; this.log('世界の設定を変更：身体の接触と、口による組織の摂取を' + (o.contact ? '有効にした' : '無効にした')); for (const b of this.bodies) b.passive = !this.contact && !b.b.hasCilia && b.b.rigid && !b.b.hasGland; for (const k of ['killed', 'flesh', 'torn']) if (this.counts[k] == null) this.counts[k] = 0; }
       if ((this.vision || this.contact) && !this.bgrid) this.bgrid = Array.from({ length: n }, () => []);
       if (o.adhere != null && !!o.adhere !== !!this.adhere) { this.adhere = o.adhere ? 1 : 0; this.log('世界の設定を変更：パッドが他の身体を掴み、触れ合う身体のあいだで蓄えが染み出す規則を' + (o.adhere ? '有効にした' : '無効にした')); }
+      if (o.holdGrain != null && !!o.holdGrain !== !!this.holdGrain) { this.holdGrain = o.holdGrain ? 1 : 0; if (!this.holdGrain) { for (const f of this.food) if (f.h != null) this.letGo(f); for (const b of this.bodies) b.hold = null; } this.log('世界の設定を変更：口が削っている粒を離さない規則を' + (this.holdGrain ? '有効にした（粒を削って食べる規則が有効な世界でだけ働く）' : '無効にした（つかまれていた粒は、いまの場所からまた水に運ばれる）')); }
       if (o.grainKeep != null && !!o.grainKeep !== !!this.grainKeep) { this.grainKeep = o.grainKeep ? 1 : 0; this.log('世界の設定を変更：粒が大きさに比例して長もちする規則を' + (this.grainKeep ? '有効にした（これから現れる粒から。大きさ 0.3 の粒は今までどおり、1.2 の粒は 4 倍、0.15 の粒は半分の時間で消える）' : '無効にした（これから現れる粒は、大きさによらず同じ時間で消える）')); }
       if (o.advect != null && !!o.advect !== !!this.advect) { this.advect = o.advect ? 1 : 0; this.log('世界の設定を変更：水に溶けたもの（栄養・匂い）が潮と一緒に横へ運ばれる規則を' + (this.advect ? '有効にした' : '無効にした（溶けたものは格子に留まり、身体と粒だけが運ばれる）')); }
       if (o.still != null && o.still !== this.still) { this.still = o.still > 0 ? o.still : 0; this.log('世界の設定を変更：混ざりにくい水（水に溶けたものが隣のマスへ移る速さを遅くする）を' + (this.still > 0 ? '有効にした（' + this.still + ' 分の 1）' : '無効にした')); }
@@ -963,6 +973,23 @@
     grainClass(k) { if (!this.rainSizes) { this.rainSizes = new Set([...this.grainSizes, ...this.bottomSize].map(String)); if (this.regions) for (const q of this.regions) for (const z of q.grains.sizes) this.rainSizes.add(String(z)); } if (!this.rainSizes.has(k)) k = '死骸'; return this.grains[k] || (this.grains[k] = { in: 0, eaten: 0, expired: 0, tooBig: 0, gutFull: 0 }); } // grains of any other size came from dead bodies
     addFood(x, y, size, e, fixed, life) { const f = { x: ((x % this.W) + this.W) % this.W, y: clamp(y, 0.5, this.H - 0.5), size, e, fixed, die: this.t + (this.grainKeep ? life * size / 0.3 : life) }; /* (grainKeep) a larger grain lasts longer */ if (this.ledger) { if (!this.corpse) this.ledger.rain += e; f.c = this.corpse ? '死骸' : String(size); this.grainClass(f.c).in += e; } this.food.push(f); }
 
+    // (holdGrain) a grain is no longer held: it is an ordinary grain again, where it is
+    letGo(f) { f.h = null; f.hs = f.ox = f.oy = f.ht = undefined; }
+    // (holdGrain) a body that holds a grain, after its own movement in this step: grain and body move as one thing (see the rule's note above)
+    holdStep(o, fl, ground, dt) {
+      const f = o.hold, b = o.b, s = b.segs[f.hs]; let gape = 0;
+      if (s && f.h === o.id && f.e > 0 && f.die >= this.t) for (const m of o.prof.mouths) if (m.seg === f.hs) gape = m.gape * (s.mo == null ? 1 : s.mo);
+      if (!(gape > 0)) { if (f.h === o.id) this.letGo(f); o.hold = null; return; }
+      let dx = s.bx - (f.x - f.ox); if (dx > this.W / 2) dx -= this.W; else if (dx < -this.W / 2) dx += this.W; const dy = s.by - (f.y - f.oy); // how far the mouth has moved in this step
+      let sx, sy;
+      if (f.fixed) { sx = -dx; sy = -dy; } // a grain on a floor stays where it lies, and the mouth with it
+      else { const k = f.size / (f.size + 1.2407 * Math.cbrt(o.prof.V)), ux = ground ? 0 : fl[0] * dt, uy = ground ? 0 : fl[1] * dt; sx = -k * (dx - ux); sy = k * ((this.regions ? 0 : this.sink * dt) - (dy - uy)); }
+      for (let k = 0; k < b.np; k++) { b.x[k] += sx; b.y[k] += sy; } A.physics.pose(b);
+      { const reach = gape + f.size * 0.5, d = Math.sqrt(f.ox * f.ox + f.oy * f.oy); if (d > reach) { f.ox *= reach / d; f.oy *= reach / d; } } // as the grain gets smaller the mouth keeps it against itself
+      f.x = this.wrapX(s.bx + f.ox); const y = s.by + f.oy; f.y = clamp(y, 0.5, this.H - 0.5); if (f.y !== y) f.oy = f.y - s.by;
+      if (!this.regions && !f.fixed && f.y >= this.yBottom) f.fixed = true; // (the tank) it has come to rest on the bottom
+      f.ht = this.tick;
+    }
     stepFood(dt) {
       const r = this.rand;
       if (this.regions) return this.stepFoodMap(dt);
@@ -983,7 +1010,8 @@
       for (let i = 0; i < this.food.length; i++) {
         const f = this.food[i];
         if (f.e <= 0 || f.die < this.t) { if (this.nest && f.e > 0) f.e -= this.compost(f); if (this.ledger && f.e > 0) { this.ledger.expire += f.e; this.grainClass(f.c || String(f.size)).expired += f.e; } continue; }
-        if (!f.fixed && i % every === ph) { // (the current of flowAt, written out: no array is made per grain)
+        if (f.h != null && f.ht !== this.tick - 1) this.letGo(f); // (holdGrain) its holder is gone
+        if (!f.fixed && f.h == null && i % every === ph) { // (the current of flowAt, written out: no array is made per grain)
           let vx = 0, vy = 0, j2 = jit; if (!(f.y >= yB)) { const k = clamp((yB - f.y) / 8, 0, 1); vx = fw * k * Math.sin(TAU * (f.y / yB * 1.5 + this.t / 180)); vy = fw * 0.5 * k * Math.sin(TAU * (f.x / this.W * 2 + this.t / 130)); }
           if (this.nest) { const ci = this.cellAt(f.x, f.y), c = this.calm[ci]; vx *= c; vy *= c; j2 = jit * c; if (this.stick[ci] > 0 && r() < this.stick[ci] * dt4) f.fixed = true; } // (nest) water with matter in it moves less, and a grain may catch in it
           f.x = this.wrapX(f.x + vx * dt4 + (r() + r() + r() - 1.5) * 2 * j2); f.y = clamp(f.y + (vy + this.sink) * dt4 + (r() + r() + r() - 1.5) * 2 * j2, 0.5, this.H - 0.5); if (f.y >= yB) f.fixed = true; }
@@ -1023,7 +1051,8 @@
         const f = this.food[i];
         if (f.e <= 0 || f.die < this.t) { if (calm && f.e > 0) f.e -= this.compost(f); if (this.ledger && f.e > 0) { this.ledger.expire += f.e; this.grainClass(f.c || String(f.size)).expired += f.e; } continue; }
         let ci = this.cellAt(f.x, f.y);
-        if (!f.fixed) {
+        if (f.h != null && f.ht !== this.tick - 1) this.letGo(f); // (holdGrain) its holder is gone
+        if (!f.fixed && f.h == null) {
           let vx, vy; // (the current of flowAt, written out; a grain's y is always inside the world, so its cell is the one just found)
           if (f.y >= 0 && f.y <= safe) { let k = this.flow * hFlow[ci]; if (calm) k *= calm[ci]; vx = k * Math.sin(TAU * (f.y / H * 1.5 + this.t / 180)); vy = 0.5 * k * Math.sin(TAU * (f.x / 160 * 2 + this.t / 130)); } else { const v = this.flowAt(f.x, f.y); vx = v[0]; vy = v[1]; }
           let jit = this.jitter * hJit[ci] * sq; if (calm) { jit *= calm[ci]; if (stick[ci] > 0 && r() < stick[ci] * dt) f.fixed = true; } // (nest) water with matter in it moves less, and a grain may catch in it
@@ -1107,6 +1136,7 @@
         else P.step(b, dt, this.substeps);
         if (!P.finite(b) || this.flung(b)) { this.fault(o); o.dead = 'broken'; continue; } // (a fault of the arithmetic, not an event of the world: see flung)
         this.hasty(o);
+        if (o.hold) this.holdStep(o, fl, ground, dt);
         let c = P.com(b);
         if (c[0] < 0 || c[0] >= this.W) { const s = c[0] < 0 ? this.W : -this.W; for (let k = 0; k < b.np; k++) b.x[k] += s; c[0] += s; P.pose(b); }
         if (c[1] < 2 || c[1] > this.H - 2) { const push = (c[1] < 2 ? 2 - c[1] : this.H - 2 - c[1]) * 0.5; for (let k = 0; k < b.np; k++) { b.y[k] += push; b.vy[k] *= 0.5; } c[1] += push; P.pose(b); }
@@ -1122,13 +1152,21 @@
         // income: mouth -> gut
         for (const m0 of pr.mouths) {
           const s = b.segs[m0.seg], ci = this.cellAt(s.bx, clamp(s.by, 0, this.H - 0.01)), m = s.mo == null || s.mo >= 1 ? m0 : { seg: m0.seg, gape: m0.gape * s.mo }, g0 = o.G; if (this.learn && s.ate) s.ate = s.ate > 1e-6 ? s.ate * 0.97 : 0; if (m.gape <= 0) continue;
+          const hf = o.hold && o.hold.hs === m0.seg ? o.hold : null;
+          if (hf && hf.e > 0 && o.G < pr.gutCap) { // (holdGrain) the grain this mouth holds: a piece, as below
+            const take = Math.min(hf.e, pr.gutCap - o.G, C.bite * m.gape * m.gape * (0.4 + 1.2 * s.p.muscle) * this.grainEnergy * dt);
+            if (lg) this.grainClass(hf.c || String(hf.size)).eaten += take;
+            hf.e -= take; o.G += take; o.eaten += take; this.counts.eaten += take; hf.size = Math.cbrt(Math.max(hf.e, 0) / this.grainEnergy) || hf.size; if (hf.e < 1e-9) hf.e = 0;
+          }
           for (const f of this.grid[ci]) {
+            if (f === hf) continue;
             if (this.nibble && f.e > 0 && (f.size > m.gape * 1.3 || o.G + f.e > pr.gutCap) && o.G < pr.gutCap) { // too much to swallow: take a piece
               let dx = f.x - s.bx; if (dx > this.W / 2) dx -= this.W; else if (dx < -this.W / 2) dx += this.W;
               if (Math.sqrt(dx * dx + (f.y - s.by) * (f.y - s.by)) < m.gape + f.size * 0.5) {
                 const take = Math.min(f.e, pr.gutCap - o.G, C.bite * m.gape * m.gape * (0.4 + 1.2 * s.p.muscle) * this.grainEnergy * dt);
                 if (lg) this.grainClass(f.c || String(f.size)).eaten += take;
                 f.e -= take; o.G += take; o.eaten += take; this.counts.eaten += take; f.size = Math.cbrt(Math.max(f.e, 0) / this.grainEnergy) || f.size; if (f.e < 1e-9) f.e = 0;
+                if (this.holdGrain && !o.hold && f.h == null && f.e > 0) { o.hold = f; f.h = o.id; f.hs = m0.seg; f.ox = dx; f.oy = f.y - s.by; f.ht = this.tick; } // (holdGrain) and keeps hold of it
               }
               continue;
             }
@@ -1196,6 +1234,7 @@
       }
       if (this.bodies.some(o => o.dead)) {
         for (const o of this.bodies) if (o.dead) {
+          if (o.hold) { if (o.hold.h === o.id) this.letGo(o.hold); o.hold = null; } // (holdGrain) a dead body holds nothing
           this.counts[o.dead]++;
           const cl = this.clades.get(o.clade);
           if (cl) {
@@ -1226,7 +1265,7 @@
     save() {
       return {
         format: 'alife2-world-1', exact: 1, opt: Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, this[k]])), t: this.t, tick: this.tick, nextId: this.nextId, rng: this.rand.state(),
-        nut: Array.from(this.nut), scA: this.scent ? Array.from(this.scA) : undefined, scB: this.scent ? Array.from(this.scB) : undefined, mat: this.nest && this.mat ? b64(this.mat) : undefined, ventList: this.vents && this.ventList ? this.ventList : undefined, food: this.food.filter(f => f.e > 0).map(f => [f.x, f.y, f.size, f.e, f.fixed ? 1 : 0, f.die]),
+        nut: Array.from(this.nut), scA: this.scent ? Array.from(this.scA) : undefined, scB: this.scent ? Array.from(this.scB) : undefined, mat: this.nest && this.mat ? b64(this.mat) : undefined, ventList: this.vents && this.ventList ? this.ventList : undefined, food: this.food.filter(f => f.e > 0).map(f => f.h != null ? [f.x, f.y, f.size, f.e, f.fixed ? 1 : 0, f.die, f.h, f.hs, f.ox, f.oy] : [f.x, f.y, f.size, f.e, f.fixed ? 1 : 0, f.die]),
         snd: this.sound && this.snd ? { f: this.snd.map(b64), i: this.sndIn.map(b64), v: this.sndV.map(b64), vi: this.sndVIn.map(b64), aco: this.aco } : undefined,
         patch: this.patch, grainDebt: this.grainDebt || 0, bottomDebt: this.bottomDebt || 0, liveLines: this.liveLines ? [...this.liveLines] : null, regionState: this.regions ? this.regions.map(q => ({ debt: q.debt, patch: q.patch })) : null,
         introductions: this.introductions, counts: this.counts, events: this.events, history: this.history, firsts: this.firsts, pruned: this.pruned, tree: [...this.tree.values()],
@@ -1247,7 +1286,7 @@
       if (!d || d.format !== 'alife2-world-1') throw new Error('not an ALIFE 2.0 world');
       const w = new World(d.opt); w.introductions = d.introductions; w.t = d.t; w.tick = d.tick; w.nut.set(d.nut); if (w.scent && d.scA) { w.scA.set(d.scA); w.scB.set(d.scB); } if (w.nest && d.mat) { w.mat.set(unb64(d.mat)); w.matFollow(); } if (w.vents && d.ventList) w.ventList = d.ventList.map(v => Object.assign({}, v)); w.patch = d.patch; w.counts = Object.assign({}, d.counts); for (const k of ['killed', 'flesh', 'torn', 'stillborn']) if (w.counts[k] == null) w.counts[k] = 0; /* worlds saved before bodies could touch */ w.events = d.events; w.history = d.history; w.firsts = d.firsts; w.pruned = d.pruned || 0; if (d.faults) w.faults = d.faults; if (d.nearFaults) w.nearFaults = d.nearFaults; w.clades = new Map((d.clades || []).map(c => [c.id, c])); w.cladesDropped = d.cladesDropped || 0; if (d.genomesDropped) w.genomesDropped = d.genomesDropped;
       if (w.sound && d.snd) { w.snd = d.snd.f.map(unb64); w.sndIn = d.snd.i.map(unb64); w.sndV = d.snd.v.map(unb64); w.sndVIn = d.snd.vi.map(unb64); w.aco = Object.assign(w.acoNew(), d.snd.aco || {}); while (w.aco.lis.length < 3) w.aco.lis.push(w.acoNew().lis[0]); for (const c of w.aco.lis) if (!c.ids) c.ids = {}; /* (worlds saved before the notebook grew keep what they had) */ }
-      for (const f of d.food) w.food.push({ x: f[0], y: f[1], size: f[2], e: f[3], fixed: !!f[4], die: d.exact ? f[5] : w.t + f[5] });
+      for (const f of d.food) { const q = { x: f[0], y: f[1], size: f[2], e: f[3], fixed: !!f[4], die: d.exact ? f[5] : w.t + f[5] }; if (f[6] != null && w.holdGrain) { q.h = f[6]; q.hs = f[7]; q.ox = f[8]; q.oy = f[9]; q.ht = w.tick - 1; } w.food.push(q); }
       if (d.exact) { w.grainDebt = d.grainDebt; w.bottomDebt = d.bottomDebt; if (d.liveLines) w.liveLines = new Set(d.liveLines); if (d.regionState && w.regions) d.regionState.forEach((q, i) => { w.regions[i].debt = q.debt; w.regions[i].patch = q.patch; }); }
       const nodes = new Map(d.tree.map(n => [n.id, n]));
       // A world saved before a gene existed: its genomes lack that gene, and a rule that reads it would compute with nothing (bodies in a world with touch,
@@ -1272,6 +1311,7 @@
         }
         w.bodies.push(o);
       }
+      if (w.holdGrain) { const by = new Map(w.bodies.map(o => [o.id, o])); for (const f of w.food) if (f.h != null) { const o = by.get(f.h); if (o && !o.hold) o.hold = f; else w.letGo(f); } } // (holdGrain) who holds which grain
       w.tree = nodes; w.nextId = d.nextId; w.rand.state(d.rng); return w;
     }
     // ---- islands: bodies leave this world for another one, or arrive from one ----
