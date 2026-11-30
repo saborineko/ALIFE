@@ -363,7 +363,14 @@
       if (vn < 0) { const J = -vn / (wp + wq); impulseAt(b, p, s1, -J * nx, -J * ny); impulseAt(b, q, t1, J * nx, J * ny); } }
     // What was moved apart is at once made to fit the body again (segment lengths, and joint stops where they are hard): where the build of the body does not let two parts
     // get out of each other, they stay in each other as far as it does not. Left for the next part of the step, this fitting would be read as speed there.
-    if (moved) { for (let k = 0; k < np; k++) if (SN[k]) { b.x[k] += SX[k] / SN[k]; b.y[k] += SY[k] / SN[k]; } lengthsAgain(b, dt); }
+    // The fitting is repeated until every segment has its length again to within half a hundredth, eight times at the most. Once was not enough for bodies in which a
+    // segment's near end is carried far out to the side of a short parent (a small move of the parent moves it eight times as far): their segments stayed stretched by up to
+    // nine tenths, the stretch was read as speed in the next part of the step, and such a body crept at 0.4 a second in still water with its muscles cut.
+    if (moved) { const X = b.x, Y = b.y; for (let k = 0; k < np; k++) if (SN[k]) { X[k] += SX[k] / SN[k]; Y[k] += SY[k] / SN[k]; }
+      for (let it = 0; it < 8; it++) { lengthsAgain(b, dt); if (it === 7) break; let fits = true;
+        for (let q = 0; q < segs.length && fits; q++) { const s = segs[q]; if (s.gone) continue; const aw = s.aw; let ax = 0, ay = 0; for (let j = 0; j < aw.length; j++) { const w = aw[j], k = w[0]; ax += w[1] * X[k] - w[2] * Y[k]; ay += w[1] * Y[k] + w[2] * X[k]; }
+          const dx = X[s.b] - ax, dy = Y[s.b] - ay, l = Math.sqrt(dx * dx + dy * dy); if (l > s.len * 1.005 || l < s.len * 0.995) fits = false; }
+        if (fits) break; } }
   }
   // the lengths of the segments put right (the same passes as in a part of a step), for selfSettle
   function lengthsAgain(b, dt) { const X = b.x, Y = b.y, IM = b.im, segs = b.segs;

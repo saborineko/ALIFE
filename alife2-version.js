@@ -1,7 +1,7 @@
 // ALIFE 2.0 build number. Written by tools/alife2-bump.js; do not edit by hand.
 (function (G) {
   const A = G.ALIFE2 = G.ALIFE2 || {};
-  A.version = { build: 85, label: 'v2.0.85', at: '2026-11-30T13:57:05.923Z', when: '2026-11-30 13:57 UTC', note: "選べる規則を 1 つ足した（このページの新しい世界では有効）：自分の体節どうしの押し合いで勢いを生まない（selfSettle）。台風のように激しく動く個体は、筋肉ではなく、自分の体節どうしの接触の計算が毎刻み作る勢いで回っていた（進化がその抜け穴を使っていた）。規則を入れると、重なりは速度にせずに離し、近づく速さだけを消す。同じ世界で、毎秒 1 を超えて動く個体は 27 → 1。いまの世界に入れるには、規則の箱を開いてこの 1 つにチェックを入れる" };
+  A.version = { build: 86, label: 'v2.0.86', at: '2026-11-30T17:18:27.887Z', when: '2026-11-30 17:18 UTC', note: "selfSettle（自分の体節どうしの押し合いで勢いを生まない）の訂正。v2.0.85 の計算は抜け穴を塞ぎ切れていなかった：体節の根元が短い親の横へ大きく張り出した体形では、離したあとの長さの合わせ直しが 1 回では足りず、体節が最大 9 割伸びたまま、筋肉を切った身体が静かな水で毎秒 0.43 で動いていた。合わせ直しを、長さが戻るまで（最大 8 回）くり返すようにした。同じ身体は毎秒 0.006、伸びは 1% 未満。規則を入れていない世界は変わらない。別の個体どうしの接触には同じ抜け穴は無かった。" };
   // shown in the reader's own time zone
   const local = () => { try { return new Date(A.version.at).toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }); } catch (e) { return A.version.when; } };
   if (typeof document !== 'undefined') addEventListener('DOMContentLoaded', () => { for (const e of document.querySelectorAll('[data-alife2-version]')) e.textContent = A.version.label + '（' + local() + (A.version.note ? '・' + A.version.note : '') + '）'; });

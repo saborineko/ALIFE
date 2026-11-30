@@ -1512,6 +1512,18 @@ test('selfSettle: a body folded on itself comes to rest instead of whirling, and
   assert.ok(old.speed > 2 && old.ke > 100, 'as the world was, it whirls: centre ' + old.speed.toFixed(2) + ' a second, energy of motion ' + old.ke.toFixed(0)); assert.ok(old.lenErr > 1, 'and its segments are pulled to several times their length: ' + old.lenErr.toFixed(1));
   assert.ok(now.speed < 0.2 && now.ke < 1, 'with the rule it comes to rest: centre ' + now.speed.toFixed(3) + ' a second, energy of motion ' + now.ke.toExponential(1)); assert.ok(now.lenErr < 0.05, 'its segments keep their length: ' + now.lenErr.toFixed(3));
   assert.ok(now.hit > 0, 'and its own touch is still felt'); assert.ok(now.o.b.settle === now.o.self && old.o.b.settle == null);
+  // 1b. a second body of the same world, the hardest one for the rule: the near end of some of its segments is carried far out to the side of a short parent. Putting
+  //     the segment lengths right once after moving the parts apart left them stretched by up to nine tenths, and the body crept at 0.4 a second with its muscles cut
+  { const fb = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'folded-64b.json'), 'utf8'));
+    const rest = cut => { const w = new A.engine.World(Object.assign({}, fb.rules, still, { selfSettle: 1 })), o = w.spawn(G.copy(fb.genome), 80, 40, 1, null); o.E = o.prof.Emax; let path = 0, ke = 0, n = 0, px = o.cx, py = o.cy, worst = 0, top = 0;
+      for (const q of o.b.segs) for (const [, r, i] of q.aw) top = Math.max(top, Math.hypot(r, i));
+      for (let i = 0; i < 180; i++) { if (cut) for (const q of o.b.segs) { q.tauMax = 0; q.cil = 0; } w.step(); if (i >= 90) { path += Math.hypot(o.cx - px, o.cy - py); const b = o.b; for (let k = 0; k < b.np; k++) ke += 0.5 * b.m[k] * (b.vx[k] * b.vx[k] + b.vy[k] * b.vy[k]); n++; for (const q of b.segs) worst = Math.max(worst, Math.abs(q.cur - q.len) / q.len); } px = o.cx; py = o.cy; }
+      return { o, speed: path / n * 30, ke: ke / n, worst, top, hit: o.selfHit || 0 }; };
+    const cut = rest(true), live = rest(false);
+    assert.ok(cut.o.b.segs.length === 64 && cut.top > 8 && cut.hit > 0, 'a body whose parts lie in each other, with a near end that moves ' + cut.top.toFixed(1) + ' times as far as the particle that carries it');
+    assert.ok(cut.speed < 0.05 && cut.ke < 0.01, 'with its muscles cut it lies still: centre ' + cut.speed.toFixed(3) + ' a second, energy of motion ' + cut.ke.toExponential(1));
+    assert.ok(cut.worst < 0.05 && live.worst < 0.05, 'its segments keep their length: at worst ' + cut.worst.toFixed(3) + ' and ' + live.worst.toFixed(3) + ' off');
+    assert.ok(live.speed < 0.2 && live.ke < 0.05, 'and with its muscles it does not get going either: centre ' + live.speed.toFixed(3) + ' a second, energy of motion ' + live.ke.toExponential(1)); }
   // 2. the contact holds parts apart: a chain that its own muscles curl up onto itself. As the world was, the parts ended right in each other; with the rule they rest against each other
   { const g = G.create({ parts: [G.part({ len: 1.2, r0: 0.2, r1: 0.2, muscle: 1, range: 1.6, stiff: 0.2, amp: 0.1, bias: 0.9, gut: 0.3, gonad: 0.2 })], links: [G.link({ from: 0, to: 0, at: 1, angle: 0, repeat: 6, scale: 1 })] });
     const curl = selfSettle => { const w = new A.engine.World({ contact: 1, solid: 1, selfSettle, ...still }), o = w.spawn(G.copy(g), 80, 40, 1, null); o.E = o.prof.Emax; let deep = 0, ke = 0, n = 0;
