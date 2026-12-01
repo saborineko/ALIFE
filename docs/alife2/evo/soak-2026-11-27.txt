@@ -2595,7 +2595,7 @@ world.json.gz t=2431 adults older than 20 s: 339 | rules:
   増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.46 ± 0.00（+0.46） ｜ 後半 6 割だけで：+0.00 ± 0.00（+0.00） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.49→0.51、0.51→0.59
 # live page after publishing v2.0.87: version file says v2.0.87; in a real browser a new world starts with selfSettle on (36 of 41 rules), advances (t=50, 174 bodies), no errors
 
-## 2026-12-01 00:20 UTC — stopped cilia against moving: the first split in the world without the fast gut; what residents spend on beating cilia
+## 2026-12-01 00:15 UTC — stopped cilia against moving: the first split in the world without the fast gut; what residents spend on beating cilia
 # node tools/alife2-size-assay.js report <scratch>/move/c-U-holdkeep-1.cat
 世界 U-holdkeep（holdGrain=1,grainKeep=1,cut=cilia）、500 秒、2 本 ｜ 繊毛を止めた側（身体・組織・維持費は同じ） 対 そのままの側
   1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.188 対 0.196 ｜ 維持費 0.0623 対 0.0624 ｜ 収入 体表 0.0620 対 0.0649、口（粒） 0.0362 対 0.0498、口（他の身体） 0.0036 対 0.0049 ｜ 速さ 0.035 対 0.097 ｜ いた場所の水 0.157 対 0.162
