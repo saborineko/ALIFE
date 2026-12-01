@@ -34,6 +34,8 @@ if (process.argv[2] === 'report') {
     const col = (f, d) => mean(R.map(r => f(r, r.side))).toFixed(d == null ? 3 : d) + ' 対 ' + mean(R.map(r => f(r, 3 - r.side))).toFixed(d == null ? 3 : d), x = l => '×' + mean(l).toFixed(2) + '（' + l.map(v => v.toFixed(2)).join('、') + '）';
     console.log('  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 ' + col((r, j) => r.V[j]) + ' ｜ 維持費 ' + col((r, j) => r.need[j], 4) + ' ｜ 収入 体表 ' + col((r, j) => r.skin[j], 4) + '、口（粒） ' + col((r, j) => r.mouth[j], 4) + '、口（他の身体） ' + col((r, j) => r.flesh[j], 4) + ' ｜ 速さ ' + col((r, j) => r.speed[j]) + ' ｜ いた場所の水 ' + col((r, j) => r.water[j]));
     console.log('  育ち切った子の割合 ' + col((r, j) => r.grewUp[j], 2) + ' ｜ 育ち切るまでの秒 ' + col((r, j) => r.growTime[j], 0) + ' ｜ 成体の割合 ' + col((r, j) => r.adults[j], 2) + ' ｜ 成体 1 匹・1000 秒あたりの卵 ' + col((r, j) => r.eggs[j], 1) + ' ｜ 死因の内訳（飢え・寿命・食われた）：' + ['starved', 'aged', 'killed'].map(c => col((r, j) => r.cause[c][j] / Math.max(1, CAUSES.reduce((a, q) => a + r.cause[q][j], 0)), 2)).join('、'));
+    if (R.every(r => r.byStage)) { const B = (r, j, k, a) => r.byStage[k][j][a], per = (k, a) => (r, j) => B(r, j, k, a) / Math.max(1, B(r, j, 'bodySeconds', a));
+      for (const [a, nm] of [[0, '育ち途中'], [1, '成体']]) console.log('  ' + nm + '（変えた側 対 そのまま、1 個体・秒あたり）：維持費 ' + col(per('need', a), 4) + ' ｜ 体表 ' + col(per('skin', a), 4) + ' ｜ 口（粒） ' + col(per('mouth', a), 4) + ' ｜ 口（他の身体） ' + col(per('flesh', a), 4) + ' ｜ 1000 秒あたりの死 ' + col((r, j) => 1000 * per('died', a)(r, j), 2) + '、うち飢え ' + col((r, j) => 1000 * per('starved', a)(r, j), 2) + ' ｜ 個体・秒 ' + col((r, j) => B(r, j, 'bodySeconds', a), 0)); }
     if (!pairs.length) { console.log('  （左右を入れ替えた組がまだ無い）'); continue; }
     console.log('  変えた側 ÷ そのまま（' + pairs.length + ' 組）：体積 ' + x(ratio((r, j) => r.V[j])) + ' ｜ 維持費 ' + x(ratio((r, j) => r.need[j])) + ' ｜ 収入の合計 ' + x(ratio((r, j) => r.skin[j] + r.mouth[j] + r.flesh[j])) + ' ｜ 体表 ' + x(ratio((r, j) => r.skin[j])) + ' ｜ 口（粒） ' + x(ratio((r, j) => r.mouth[j])) + ' ｜ 口（他の身体） ' + x(ratio((r, j) => r.flesh[j])) + ' ｜ 速さ ' + x(ratio((r, j) => r.speed[j])) + ' ｜ 出生 ' + x(ratio((r, j) => r.birth[j])) + ' ｜ 死 ' + x(ratio((r, j) => r.death[j])));
     console.log('  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：' + pm(diff((r, j) => r.birth[j] - r.death[j]), 2) + ' ｜ 後半 6 割だけで：' + pm(diff((r, j) => r.birthLate[j] - r.deathLate[j]), 2) + ' ｜ 変えた側の割合（始め → 終わり、本ごと）：' + R.map(r => (r.side === 1 ? r.share0 : 1 - r.share0).toFixed(2) + '→' + (r.side === 1 ? r.shareEnd : 1 - r.shareEnd).toFixed(2)).join('、'));
@@ -65,16 +67,19 @@ for (const o of w.bodies) { o.tag = mr() < 0.5 ? 1 : 2; if (o.tag !== side) cont
 const Z = () => [0, 0, 0], born = Z(), died = Z(), bornLate = Z(), diedLate = Z(), cause = {}; for (const c of CAUSES) cause[c] = Z();
 { const spawn0 = w.spawn.bind(w); w.spawn = function (g, x, y, stage, parent) { const o = spawn0(g, x, y, stage, parent); const tag = parent && parent.tag; if (tag) { o.tag = tag; o._new = w.t; born[tag]++; if (w.t - t0 > 0.4 * T) bornLate[tag]++; } return o; }; }
 const t0 = w.t, life = Z(), lifeLate = Z(), vol = Z(), need = Z(), skin = Z(), mouth = Z(), flesh = Z(), dist = Z(), water = Z(), adultS = Z(), full = Z(), kidsN = Z(), kidsUp = Z(), upT = Z(), eggs = Z(), cap = w.nutrientCap;
+// the same books kept apart for the young (still growing) and the grown, per side: body-seconds, income by route, deaths, deaths by starving
+const ST = () => [0, [0, 0], [0, 0]], sLife = ST(), sSkin = ST(), sMouth = ST(), sFlesh = ST(), sNeed = ST(), sDied = ST(), sStarved = ST();
 const count = tag => { let n = 0; for (const o of w.bodies) if (o.tag === tag) n++; return n; }, share = () => { const a = count(1), b = count(2); return a + b ? a / (a + b) : 0; }, share0 = share(), bodies0 = w.bodies.length, broken0 = w.counts.broken || 0;
 // the young that count for "grew up": born in the first half of the run (so they had time), told apart by what became of them
 const closeKid = o => { if (o._new == null || o._new - t0 > 0.5 * T || o._closed) return; o._closed = 1; kidsN[o.tag]++; if (o._up != null) { kidsUp[o.tag]++; upT[o.tag] += o._up - o._new; } };
 for (let i = 0; i < 30 * T && w.bodies.length; i++) {
   const before = w.bodies; w.step();
-  for (const o of before) { if (o.tag && o._up == null && o._new != null && o.stage >= 1) o._up = w.t; if (o.dead && o.tag) { died[o.tag]++; if (w.t - t0 > 0.4 * T) diedLate[o.tag]++; if (cause[o.dead]) cause[o.dead][o.tag]++; closeKid(o); } }
+  for (const o of before) { if (o.tag && o._up == null && o._new != null && o.stage >= 1) o._up = w.t; if (o.dead && o.tag) { const a = o.stage >= 1 ? 1 : 0; sDied[o.tag][a]++; if (o.dead === 'starved') sStarved[o.tag][a]++; died[o.tag]++; if (w.t - t0 > 0.4 * T) diedLate[o.tag]++; if (cause[o.dead]) cause[o.dead][o.tag]++; closeKid(o); } }
   if (i % 30 !== 29) continue;
   for (const o of w.bodies) { const j = o.tag; if (!j) continue; const late = w.t - t0 > 0.4 * T;
     life[j]++; if (late) lifeLate[j]++; vol[j] += o.prof.V; need[j] += o.prof.basal; water[j] += w.nutAt(o.cx, o.cy, w.nut) / cap; full[j] += o.E / o.prof.Emax; if (o.stage >= 1) adultS[j]++;
-    const fl = o.flesh || 0, ea = (o.eaten || 0) - fl, ab = o.absorbed || 0; if (o._ab != null) { skin[j] += ab - o._ab; mouth[j] += ea - o._ea; flesh[j] += fl - o._fl; dist[j] += o.path - o._path; eggs[j] += o.kids - o._kids; } o._ab = ab; o._ea = ea; o._fl = fl; o._path = o.path; o._kids = o.kids; }
+    const fl = o.flesh || 0, ea = (o.eaten || 0) - fl, ab = o.absorbed || 0; { const a = o.stage >= 1 ? 1 : 0; sLife[j][a]++; sNeed[j][a] += o.prof.basal; if (o._ab != null) { sSkin[j][a] += ab - o._ab; sMouth[j][a] += ea - o._ea; sFlesh[j][a] += fl - o._fl; } }
+    if (o._ab != null) { skin[j] += ab - o._ab; mouth[j] += ea - o._ea; flesh[j] += fl - o._fl; dist[j] += o.path - o._path; eggs[j] += o.kids - o._kids; } o._ab = ab; o._ea = ea; o._fl = fl; o._path = o.path; o._kids = o.kids; }
 }
 for (const o of w.bodies) if (o.tag) closeKid(o);
 const per = (a, j) => a[j] / Math.max(1, life[j]), two = f => [0, +f(1).toPrecision(5), +f(2).toPrecision(5)], cz = {}; for (const c of CAUSES) cz[c] = cause[c];
@@ -82,4 +87,5 @@ console.log(JSON.stringify({ world: file.split('/').pop().replace(/\.json(\.gz)?
   V: two(j => per(vol, j)), need: two(j => per(need, j)), skin: two(j => per(skin, j)), mouth: two(j => per(mouth, j)), flesh: two(j => per(flesh, j)), speed: two(j => per(dist, j)), water: two(j => per(water, j)), fullness: two(j => per(full, j)), adults: two(j => per(adultS, j)),
   grewUp: two(j => kidsUp[j] / Math.max(1, kidsN[j])), growTime: two(j => upT[j] / Math.max(1, kidsUp[j])), kids: kidsN, eggs: two(j => eggs[j] / Math.max(1, adultS[j]) * 1000),
   birth: two(j => born[j] / Math.max(1, life[j]) * 1000), death: two(j => died[j] / Math.max(1, life[j]) * 1000), birthLate: two(j => bornLate[j] / Math.max(1, lifeLate[j]) * 1000), deathLate: two(j => diedLate[j] / Math.max(1, lifeLate[j]) * 1000), cause: cz, bodySeconds: [0, life[1], life[2]],
+  byStage: { what: 'per side [-, side 1, side 2], each [young, grown]', bodySeconds: sLife, need: sNeed, skin: sSkin, mouth: sMouth, flesh: sFlesh, died: sDied, starved: sStarved },
   broken: (w.counts.broken || 0) - broken0, notNumbers: w.bodies.filter(o => !Number.isFinite(o.E) || !Number.isFinite(o.cx)).length }));

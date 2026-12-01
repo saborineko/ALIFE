@@ -2594,3 +2594,20 @@ world.json.gz t=2431 adults older than 20 s: 339 | rules:
   変えた側 ÷ そのまま（1 組）：体積 ×0.98（0.98） ｜ 維持費 ×1.02（1.02） ｜ 収入の合計 ×0.86（0.86） ｜ 体表 ×0.96（0.96） ｜ 口（粒） ×0.71（0.71） ｜ 口（他の身体） ×1.00（1.00） ｜ 速さ ×0.33（0.33） ｜ 出生 ×0.94（0.94） ｜ 死 ×0.91（0.91）
   増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.46 ± 0.00（+0.46） ｜ 後半 6 割だけで：+0.00 ± 0.00（+0.00） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.49→0.51、0.51→0.59
 # live page after publishing v2.0.87: version file says v2.0.87; in a real browser a new world starts with selfSettle on (36 of 41 rules), advances (t=50, 174 bodies), no errors
+
+## 2026-12-01 00:20 UTC — stopped cilia against moving: the first split in the world without the fast gut; what residents spend on beating cilia
+# node tools/alife2-size-assay.js report <scratch>/move/c-U-holdkeep-1.cat
+世界 U-holdkeep（holdGrain=1,grainKeep=1,cut=cilia）、500 秒、2 本 ｜ 繊毛を止めた側（身体・組織・維持費は同じ） 対 そのままの側
+  1 個体・秒あたり（変えた側 対 そのまま）：いまの体積 0.188 対 0.196 ｜ 維持費 0.0623 対 0.0624 ｜ 収入 体表 0.0620 対 0.0649、口（粒） 0.0362 対 0.0498、口（他の身体） 0.0036 対 0.0049 ｜ 速さ 0.035 対 0.097 ｜ いた場所の水 0.157 対 0.162
+  育ち切った子の割合 0.25 対 0.19 ｜ 育ち切るまでの秒 119 対 113 ｜ 成体の割合 0.37 対 0.35 ｜ 成体 1 匹・1000 秒あたりの卵 24.9 対 30.2 ｜ 死因の内訳（飢え・寿命・食われた）：0.71 対 0.76、0.15 対 0.11、0.15 対 0.13
+  変えた側 ÷ そのまま（1 組）：体積 ×0.96（0.96） ｜ 維持費 ×1.00（1.00） ｜ 収入の合計 ×0.85（0.85） ｜ 体表 ×0.96（0.96） ｜ 口（粒） ×0.73（0.73） ｜ 口（他の身体） ×0.79（0.79） ｜ 速さ ×0.35（0.35） ｜ 出生 ×0.88（0.88） ｜ 死 ×0.80（0.80）
+  増える速さの差（出生 − 死、個体・1000 秒あたり。変えた側 − そのまま）：+0.95 ± 0.00（+0.95） ｜ 後半 6 割だけで：+0.41 ± 0.00（+0.41） ｜ 変えた側の割合（始め → 終わり、本ごと）：0.47→0.62、0.53→0.63
+# node <scratch>/move/spend.js <world> 20 <rules>
+U-hkg.json.gz holdGrain=1,grainKeep=1,gutRate=10, 20 s, bodies at the end 1217
+   young body-seconds  13376 | per body-second: upkeep 0.0465, beating cilia 0.0072 (15 % of upkeep), joint work 5.0e-6, income 0.0909 | with cilia 0.94 | volume 0.129, area/volume 17.4
+   adult body-seconds  10805 | per body-second: upkeep 0.0973, beating cilia 0.0162 (17 % of upkeep), joint work 4.6e-6, income 0.2606 | with cilia 0.95 | volume 0.335, area/volume 15.3
+U-holdkeep.json.gz holdGrain=1,grainKeep=1, 20 s, bodies at the end 791
+   young body-seconds   9453 | per body-second: upkeep 0.0421, beating cilia 0.0059 (14 % of upkeep), joint work 2.0e-7, income 0.0677 | with cilia 0.91 | volume 0.113, area/volume 17.9
+   adult body-seconds   5875 | per body-second: upkeep 0.0862, beating cilia 0.0139 (16 % of upkeep), joint work 4.7e-7, income 0.1671 | with cilia 0.93 | volume 0.303, area/volume 14.7
+# digestive efficiency of the residents (eta): median 0.737 (q10 0.721, q90 0.756)
+# a 6-s try of the books by life stage (U-holdkeep, split 1, one side; too short to read): young: deaths per 1000 s 7.18 against 13.68 (starved 6.38 against 13.03); grown: 6.82 against 4.47
