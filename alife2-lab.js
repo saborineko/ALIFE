@@ -82,8 +82,8 @@
     $('microscope').classList.toggle('on', lens.on);
     $('lensZoom').disabled = $('lensReset').disabled = !lens.on;
     $('lensNote').textContent = !enabled ? '顕微鏡は「発生した身体」と「実際の運動」で使えます。'
-      : lens.on ? '観察中（運動停止）。拡大中は、見たい場所をタップすると視野の中央に移せます。'
-      : '顕微鏡を入れると、その姿勢で止めて高精細に観察できます。';
+      : lens.on ? '拡大中。見たい場所をタップすると中央へ移せます。動きを止めるには「一時停止」。'
+      : '顕微鏡で動いたまま拡大。一時停止すると高精細で観察できます。';
   }
   function setupCanvas(detail) {
     // Keep world coordinates and overlays in logical pixels. Limit the paused
@@ -103,29 +103,30 @@
   function frame(ms) {
     const mode = $('mode').value, dt = 1 / 60, ground = $('env').value === 'ground';
     const detail = lens.on && lensSupported();
-    const key = detail ? [mode, lens.revision, lens.x, lens.y, $('lensZoom').value, $('gfx').value,
+    const still = detail && (mode !== 'live' || paused);
+    const key = still ? [mode, lens.revision, lens.x, lens.y, $('lensZoom').value, $('gfx').value,
       $('internals').checked, $('skeleton').checked, cv.clientWidth, devicePixelRatio].join('|') : null;
     if (key !== null && lens.last === key) { requestAnimationFrame(frame); return; }
     lens.last = key;
-    const q = setupCanvas(detail);
+    const q = setupCanvas(still);
     if (mode === 'gallery') { drawGallery(dt); requestAnimationFrame(frame); return; }
     const sp = track && track.win.length > 30 ? Math.hypot(track.win[track.win.length - 1][1] - track.win[0][1], track.win[track.win.length - 1][2] - track.win[0][2]) / Math.max(1e-6, track.win[track.win.length - 1][0] - track.win[0][0]) : 0;
     const o = { speed: mode === 'live' ? sp : 0, gpu: $('gfx').value === 'gpu', hue: genome.hue, internals: $('internals').checked, shadow: ground && mode !== 'design', time: body.t };
+    if (mode === 'live' && !paused) {
+      body.cmd = cmd(); A.physics.step(body, dt);
+      if (!A.physics.finite(body)) { rebuild(false); }
+      const c = A.physics.com(body); track.trail.push(c); if (track.trail.length > 900) track.trail.shift();
+      track.win.push([body.t, c[0], c[1], body.work]); while (track.win.length > 300) track.win.shift();
+      view.cx += (c[0] - view.cx) * 0.06; view.cy += (c[1] - view.cy) * 0.06;
+    }
     if (detail) {
       const v = lensView(mode);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingQuality = still ? 'high' : 'low';
       backdrop(v, ground && mode === 'live');
-      drawOne(mode === 'live' ? body.segs : plan.segs, v, Object.assign(o, { quality: Math.max(1.25, q) }));
+      drawOne(mode === 'live' ? body.segs : plan.segs, v, Object.assign(o, { quality: still ? Math.max(1.25, q) : 1 }));
       scaleBar(v);
     } else if (mode === 'live') {
-      if (!paused) {
-        body.cmd = cmd(); A.physics.step(body, dt);
-        if (!A.physics.finite(body)) { rebuild(false); }
-        const c = A.physics.com(body); track.trail.push(c); if (track.trail.length > 900) track.trail.shift();
-        track.win.push([body.t, c[0], c[1], body.work]); while (track.win.length > 300) track.win.shift();
-        view.cx += (c[0] - view.cx) * 0.06; view.cy += (c[1] - view.cy) * 0.06;
-      }
       backdrop(view, ground);
       ctx.strokeStyle = 'rgba(160,230,210,.28)'; ctx.lineWidth = 1.5; ctx.beginPath();
       track.trail.forEach((c, i) => { const x = (c[0] - view.cx) * view.scale + W / 2, y = (c[1] - view.cy) * view.scale + H / 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
@@ -182,8 +183,6 @@
   $('microscope').onclick = () => {
     if (!lensSupported()) return;
     lens.on = !lens.on; lens.x = lens.y = 0;
-    if (lens.on) paused = true;
-    $('pause').textContent = paused ? '再開' : '一時停止';
     syncLens();
   };
   $('lensZoom').onchange = () => { if (Number($('lensZoom').value) === 1) lens.x = lens.y = 0; };
@@ -196,7 +195,6 @@
   });
   $('pause').onclick = () => {
     paused = !paused;
-    if (!paused && lens.on) { lens.on = false; syncLens(); }
     $('pause').textContent = paused ? '再開' : '一時停止';
   };
   const mut = n => { for (let i = 0; i < n; i++) genome = A.genome.mutate(genome, rngM); detached = true; rebuild(true); };
