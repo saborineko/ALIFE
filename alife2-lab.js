@@ -8,6 +8,8 @@
   let params = A.bodyplan.defaults(), genome = null, plan = null, body = null, info = null;
   let view = { cx: 0, cy: 0, scale: 30, w: W, h: H }, paused = false, sampleId = null, detached = false;
   let track = null, gallery = null, lastT = 0, rngM = A.genome.rng(12345);
+  const lens = { on: false, x: 0, y: 0, revision: 0, last: null };
+  const lensSupported = () => ['body', 'live'].includes($('mode').value);
   const ENV = { fluid: { fluid: 1, ground: false }, ground: { fluid: 1, ground: true }, vacuum: { fluid: 0, ground: false } };
 
   // ---- controls
@@ -35,6 +37,7 @@
 
   // ---- build
   function rebuild(refit) {
+    lens.revision++; lens.x = lens.y = 0;
     if (!detached) genome = A.bodyplan.design(params);
     plan = A.development.develop(genome, { stage: Number($('stage').value) });
     info = A.development.describe(plan);
@@ -72,12 +75,50 @@
     renderer.draw(ctx, segs, v, o);
     if ($('skeleton').checked) { ctx.save(); ctx.globalAlpha = 0.8; renderer.blueprint(ctx, segs, v); ctx.restore(); }
   }
+  function syncLens() {
+    const enabled = lensSupported();
+    $('microscope').disabled = !enabled;
+    $('microscope').setAttribute('aria-pressed', String(lens.on));
+    $('microscope').classList.toggle('on', lens.on);
+    $('lensZoom').disabled = $('lensReset').disabled = !lens.on;
+    $('lensNote').textContent = !enabled ? '顕微鏡は「発生した身体」と「実際の運動」で使えます。'
+      : lens.on ? '観察中（運動停止）。拡大中は、見たい場所をタップすると視野の中央に移せます。'
+      : '顕微鏡を入れると、その姿勢で止めて高精細に観察できます。';
+  }
+  function setupCanvas(detail) {
+    // Keep world coordinates and overlays in logical pixels. Limit the paused
+    // buffer to 1.92 MP and leave the moving view at its original resolution.
+    const q = detail ? Math.min(1.5, Math.max(1, (devicePixelRatio || 1) * cv.clientWidth / W)) : 1;
+    const w = Math.round(W * q), h = Math.round(H * q);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    ctx.setTransform(w / W, 0, 0, h / H, 0, 0);
+    return q;
+  }
+  function lensView(mode) {
+    const [a, b, c, d] = info.bbox;
+    const center = mode === 'live' ? A.physics.com(body) : [(a + c) / 2, (b + d) / 2];
+    const zoom = Number($('lensZoom').value);
+    return Object.assign({}, view, { cx: center[0] + lens.x, cy: center[1] + lens.y, scale: view.scale * zoom });
+  }
   function frame(ms) {
     const mode = $('mode').value, dt = 1 / 60, ground = $('env').value === 'ground';
+    const detail = lens.on && lensSupported();
+    const key = detail ? [mode, lens.revision, lens.x, lens.y, $('lensZoom').value, $('gfx').value,
+      $('internals').checked, $('skeleton').checked, cv.clientWidth, devicePixelRatio].join('|') : null;
+    if (key !== null && lens.last === key) { requestAnimationFrame(frame); return; }
+    lens.last = key;
+    const q = setupCanvas(detail);
     if (mode === 'gallery') { drawGallery(dt); requestAnimationFrame(frame); return; }
     const sp = track && track.win.length > 30 ? Math.hypot(track.win[track.win.length - 1][1] - track.win[0][1], track.win[track.win.length - 1][2] - track.win[0][2]) / Math.max(1e-6, track.win[track.win.length - 1][0] - track.win[0][0]) : 0;
     const o = { speed: mode === 'live' ? sp : 0, gpu: $('gfx').value === 'gpu', hue: genome.hue, internals: $('internals').checked, shadow: ground && mode !== 'design', time: body.t };
-    if (mode === 'live') {
+    if (detail) {
+      const v = lensView(mode);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      backdrop(v, ground && mode === 'live');
+      drawOne(mode === 'live' ? body.segs : plan.segs, v, Object.assign(o, { quality: Math.max(1.25, q) }));
+      scaleBar(v);
+    } else if (mode === 'live') {
       if (!paused) {
         body.cmd = cmd(); A.physics.step(body, dt);
         if (!A.physics.finite(body)) { rebuild(false); }
@@ -95,7 +136,7 @@
       if (mode === 'design') renderer.blueprint(ctx, plan.segs, v); else drawOne(plan.segs, v, o);
       scaleBar(v);
     }
-    if (mode === 'live') scaleBar(view);
+    if (mode === 'live' && !detail) scaleBar(view);
     stats(mode);
     requestAnimationFrame(frame);
   }
@@ -134,8 +175,30 @@
   // ---- events
   for (const id of ['stage', 'drive', 'turn', 'heading']) $(id).oninput = e => { $(id + 'Out').textContent = Number(e.target.value).toFixed(id === 'heading' ? 0 : 2); if (id === 'stage') rebuild(true); };
   $('env').onchange = () => rebuild(false);
-  $('mode').onchange = () => rebuild(true);
-  $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '再開' : '一時停止'; };
+  $('mode').onchange = () => {
+    if (!lensSupported()) lens.on = false;
+    syncLens(); rebuild(true);
+  };
+  $('microscope').onclick = () => {
+    if (!lensSupported()) return;
+    lens.on = !lens.on; lens.x = lens.y = 0;
+    if (lens.on) paused = true;
+    $('pause').textContent = paused ? '再開' : '一時停止';
+    syncLens();
+  };
+  $('lensZoom').onchange = () => { if (Number($('lensZoom').value) === 1) lens.x = lens.y = 0; };
+  $('lensReset').onclick = () => { lens.x = lens.y = 0; };
+  cv.addEventListener('click', e => {
+    if (!lens.on || Number($('lensZoom').value) === 1) return;
+    const r = cv.getBoundingClientRect(), v = lensView($('mode').value);
+    lens.x = Math.max(-W / (2 * view.scale), Math.min(W / (2 * view.scale), lens.x + ((e.clientX - r.left) * W / r.width - W / 2) / v.scale));
+    lens.y = Math.max(-H / (2 * view.scale), Math.min(H / (2 * view.scale), lens.y + ((e.clientY - r.top) * H / r.height - H / 2) / v.scale));
+  });
+  $('pause').onclick = () => {
+    paused = !paused;
+    if (!paused && lens.on) { lens.on = false; syncLens(); }
+    $('pause').textContent = paused ? '再開' : '一時停止';
+  };
   const mut = n => { for (let i = 0; i < n; i++) genome = A.genome.mutate(genome, rngM); detached = true; rebuild(true); };
   $('mutate').onclick = () => mut(1); $('mutate10').onclick = () => mut(10);
   $('reset').onclick = () => { detached = false; rebuild(true); };
@@ -154,6 +217,7 @@
   const pre = Number(query.get('t') || 0);
   for (let t = 0; t < pre; t += 1 / 60) { A.physics.step(body, 1 / 60); if (gallery) for (const q of gallery) A.physics.step(q.b, 1 / 60); }
   if (pre) { const c = A.physics.com(body); view.cx = c[0]; view.cy = c[1]; }
+  syncLens();
   window.ALIFE2_LAB = { get body() { return body; }, get plan() { return plan; }, get genome() { return genome; }, get info() { return info; } };
   requestAnimationFrame(frame);
 })();
